@@ -1,0 +1,188 @@
+"use client";
+
+import { useState } from "react";
+import { Check, Clock, ShieldCheck, Sparkles, X } from "lucide-react";
+import { CATEGORY_MAP, type Project, type ProjectStatus } from "@/lib/types";
+import ProjectCover from "./ProjectCover";
+
+interface AdminPanelProps {
+  projects: Project[];
+  onModerate: (
+    projectId: string,
+    updates: { status?: ProjectStatus; featured?: boolean }
+  ) => Promise<void>;
+}
+
+export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
+  const [filter, setFilter] = useState<ProjectStatus>("pending");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const pendingCount = projects.filter((p) => p.status === "pending").length;
+  const approvedCount = projects.filter((p) => p.status === "approved").length;
+  const rejectedCount = projects.filter((p) => p.status === "rejected").length;
+
+  const filtered = projects.filter((p) => p.status === filter);
+
+  const runAction = async (
+    id: string,
+    updates: { status?: ProjectStatus; featured?: boolean }
+  ) => {
+    setBusyId(id);
+    try {
+      await onModerate(id, updates);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/85 p-6 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/75 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Espace de validation Admin
+          </span>
+          <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white">
+            Modération des créations
+          </h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Publie, mets en Coup de cœur ou refuse les projets soumis en un
+            clic.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: "pending", label: `En attente (${pendingCount})` },
+              { id: "approved", label: `Publiés (${approvedCount})` },
+              { id: "rejected", label: `Refusés (${rejectedCount})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                filter === tab.id
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15">
+          <Clock className="mx-auto h-8 w-8 text-slate-400" />
+          <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+            Aucune création dans cet onglet pour le moment.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map((p) => {
+            const cat = CATEGORY_MAP[p.category];
+            const isBusy = busyId === p.id;
+            return (
+              <div
+                key={p.id}
+                className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white/85 p-4 shadow-sm dark:border-white/10 dark:bg-slate-900/75 sm:flex-row sm:items-center"
+              >
+                <div className="aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-slate-950 sm:w-44">
+                  <ProjectCover
+                    title={p.title}
+                    category={p.category}
+                    coverUrl={p.cover_url}
+                    coverVariant={p.cover_variant}
+                  />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      style={{ backgroundColor: cat.color }}
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                    >
+                      {cat.label}
+                    </span>
+                    {p.featured && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-slate-950">
+                        <Sparkles className="h-3 w-3" />
+                        Coup de cœur
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      par {p.creator_name}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-1.5 font-display text-lg font-bold text-slate-900 dark:text-white">
+                    {p.title}
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                    {p.pitch}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
+                  {p.status !== "approved" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => runAction(p.id, { status: "approved" })}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Publier
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      runAction(p.id, {
+                        status: "approved",
+                        featured: !p.featured,
+                      })
+                    }
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                      p.featured
+                        ? "border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {p.featured ? "Retirer Coup de cœur" : "Coup de cœur"}
+                  </button>
+
+                  {p.status !== "rejected" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        runAction(p.id, {
+                          status: "rejected",
+                          featured: false,
+                        })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 disabled:opacity-50 dark:text-rose-400"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Refuser
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,191 @@
+import type { CommentItem, Project } from "./types";
+
+export const SEED_PROJECTS: Project[] = [
+  {
+    id: "11111111-1111-4111-8111-111111111101",
+    title: "Projet Ferraille v0.7.10",
+    category: "jeux",
+    pitch:
+      "Un monde ouvert en 3D entre désert, ville et fête foraine complète avec un petit train sur rails et 4 gares jouables.",
+    description:
+      "Créé en duo père-fils avec l'aide de l'IA : explore un grand territoire en voiture ou à pied, récupère de la ferraille, découvre la fête foraine illuminée (Grande Roue, Bateau Pirate, chapiteau de cirque, mini-jeux à tickets) et monte à bord du petit train qui fait toute la boucle sur 4 gares.",
+    ai_tools: ["Grok", "Three.js", "WebGL", "HTML5"],
+    creator_name: "Mathieu & Victor",
+    cover_url: "/demos/ferraille-train.png",
+    cover_variant: "ferraille",
+    audio_url: null,
+    project_url: "https://latelieria.app/#ferraille",
+    is_example: false,
+    featured: true,
+    status: "approved",
+    votes: 42,
+    created_at: "2026-12-19T18:00:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111102",
+    title: "Création musicale IA (3 min)",
+    category: "musique",
+    pitch:
+      "Un morceau original de 3 minutes généré par IA, directement écoutable en un clic pour recueillir vos avis.",
+    description:
+      "Premier morceau publié sur L'Atelier IA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l'ambiance complète, puis dis-moi en commentaire ce que t'évoque le rythme et la mélodie.",
+    ai_tools: ["IA Audio", "Mastering IA"],
+    creator_name: "Mathieu",
+    cover_url: null,
+    cover_variant: "music-mathieu",
+    audio_url: "/demos/morceau-mathieu.mp3",
+    project_url: "https://latelieria.app/#musique-mathieu",
+    is_example: false,
+    featured: true,
+    status: "approved",
+    votes: 31,
+    created_at: "2026-12-19T22:40:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111103",
+    title: "Lumo — Les Âmes égarées",
+    category: "jeux",
+    pitch:
+      "Un jeu d'aventure tout doux façon pâte à modeler, imaginé avec Victor (7 ans) : héros, pouvoirs et créatures validés par lui.",
+    description:
+      "Né des idées d'un enfant de 7 ans et concrétisé grâce à l'IA : chaque personnage, attaque et décor suit une direction artistique « jouet en argile » colorée et bienveillante, jouable à la manette en famille.",
+    ai_tools: ["Grok", "Génération 2D/3D IA", "WebGL"],
+    creator_name: "Mathieu & Victor",
+    cover_url: null,
+    cover_variant: "lumo",
+    audio_url: null,
+    project_url: "https://latelieria.app/#lumo",
+    is_example: false,
+    featured: true,
+    status: "approved",
+    votes: 38,
+    created_at: "2026-12-14T14:30:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111104",
+    title: "BOUM VILLE 3D",
+    category: "jeux",
+    pitch:
+      "Un bac à sable 3D nerveux où l'on construit, explore et déclenche des réactions en chaîne explosives en toute liberté.",
+    description:
+      "Un terrain de jeu 3D pensé pour le plaisir immédiat à la manette : physique fun, destructions spectaculaires et sessions rapides entre amis ou en famille.",
+    ai_tools: ["Grok", "Three.js", "Physique 3D"],
+    creator_name: "Mathieu",
+    cover_url: null,
+    cover_variant: "boumville",
+    audio_url: null,
+    project_url: "https://latelieria.app/#boum-ville",
+    is_example: false,
+    featured: false,
+    status: "approved",
+    votes: 24,
+    created_at: "2026-12-02T16:15:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111105",
+    title: "Les Chroniques du Phare de Verre",
+    category: "livres",
+    pitch:
+      "Un conte illustré interactif où un gardien de phare collecte les rêves perdus des marins dans des bocaux lumineux.",
+    description:
+      "Exemple de fiche Livre sur L'Atelier IA : un récit court co-écrit avec un modèle de langage et accompagné de 18 illustrations cohérentes. Le lien renvoie vers la lecture gratuite en PDF / web.",
+    ai_tools: ["LLM Récit", "Illustration IA"],
+    creator_name: "Atelier Démo",
+    cover_url: null,
+    cover_variant: "book-example",
+    audio_url: null,
+    project_url: "https://latelieria.app/#exemple-livre",
+    is_example: true,
+    featured: false,
+    status: "approved",
+    votes: 17,
+    created_at: "2026-12-10T10:00:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111106",
+    title: "Atlas des Cités Suspendues",
+    category: "images",
+    pitch:
+      "Série de 12 architectures impossibles perchées dans les nuages, mêlant aquarelle japonaise et art déco.",
+    description:
+      "Exemple de fiche Image sur L'Atelier IA : une exploration visuelle autour d'un même fil directeur esthétique, avec les prompts clés partagés pour inspirer d'autres créateurs.",
+    ai_tools: ["Génération d'images IA", "Upscaler"],
+    creator_name: "Atelier Démo",
+    cover_url: null,
+    cover_variant: "image-example",
+    audio_url: null,
+    project_url: "https://latelieria.app/#exemple-images",
+    is_example: true,
+    featured: false,
+    status: "approved",
+    votes: 21,
+    created_at: "2026-12-12T11:20:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111107",
+    title: "IdéeBoard — Carnet de concepts",
+    category: "applis",
+    pitch:
+      "Une micro-appli web qui transforme une note vocale de 30 secondes en fiche projet structurée prête à partager.",
+    description:
+      "Exemple de fiche Appli sur L'Atelier IA : conçue en un week-end pour capturer les idées à la volée, les classer par thème et exporter une page claire sans inscription.",
+    ai_tools: ["Coding IA", "Transcription IA"],
+    creator_name: "Atelier Démo",
+    cover_url: null,
+    cover_variant: "app-example",
+    audio_url: null,
+    project_url: "https://latelieria.app/#exemple-appli",
+    is_example: true,
+    featured: false,
+    status: "approved",
+    votes: 19,
+    created_at: "2026-12-15T09:10:00Z",
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111108",
+    title: "Chrono-Cuisine IA (En attente)",
+    category: "applis",
+    pitch:
+      "Tu photographies ton frigo et l'appli propose 3 recettes rapides de 15 minutes adaptées aux enfants.",
+    description:
+      "Soumission d'exemple en attente de validation pour te permettre de tester l'onglet Admin dès maintenant : clique sur Publier, Coup de cœur ou Refuser !",
+    ai_tools: ["Vision IA", "Next.js"],
+    creator_name: "Camille",
+    cover_url: null,
+    cover_variant: "app-example",
+    audio_url: null,
+    project_url: "https://latelieria.app/#exemple-pending",
+    is_example: true,
+    featured: false,
+    status: "pending",
+    votes: 0,
+    created_at: "2026-12-19T23:55:00Z",
+  },
+];
+
+export const SEED_COMMENTS: CommentItem[] = [
+  {
+    id: "c1111111-1111-4111-8111-111111111101",
+    project_id: "11111111-1111-4111-8111-111111111101",
+    author_name: "Lucas",
+    content:
+      "L'idée du petit train avec les 4 gares dans la fête foraine est géniale, ça donne tout de suite envie d'explorer !",
+    created_at: "2026-12-19T19:15:00Z",
+  },
+  {
+    id: "c1111111-1111-4111-8111-111111111102",
+    project_id: "11111111-1111-4111-8111-111111111102",
+    author_name: "Sophie",
+    content:
+      "Super ambiance dès les premières secondes, le lecteur direct sur la carte rend la découverte hyper fluide.",
+    created_at: "2026-12-19T23:10:00Z",
+  },
+  {
+    id: "c1111111-1111-4111-8111-111111111103",
+    project_id: "11111111-1111-4111-8111-111111111103",
+    author_name: "Invité",
+    content:
+      "Co-créer un jeu avec son fils de 7 ans grâce à l'IA, c'est exactement ce que ce site doit mettre en avant !",
+    created_at: "2026-12-16T11:45:00Z",
+  },
+];
