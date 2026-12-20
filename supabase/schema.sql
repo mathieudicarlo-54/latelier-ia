@@ -1,5 +1,5 @@
 -- ============================================================================
--- L'Atelier IA V2.1 — Schema Supabase complet & securise
+-- L'Atelier IA V2.1 — Schema Supabase complet & securise (NON DESTRUCTIF : aucune table ni donnee supprimee)
 -- A copier-coller tel quel dans : Supabase > SQL Editor > New query > Run
 -- ============================================================================
 -- Les droits administrateur sont geres dans public.profiles (role = 'admin'),
@@ -96,6 +96,18 @@ create table if not exists public.projects (
   want_more_count integer not null default 0 check (want_more_count >= 0),
   created_at timestamptz not null default now()
 );
+
+-- Mise a niveau non destructive d'une base existante (ajoute seulement les colonnes manquantes)
+alter table public.projects add column if not exists slug text;
+alter table public.projects add column if not exists creator_slug text not null default 'createur';
+alter table public.projects add column if not exists identity jsonb not null default '{}'::jsonb;
+alter table public.projects add column if not exists votes_originality integer not null default 0;
+alter table public.projects add column if not exists votes_execution integer not null default 0;
+alter table public.projects add column if not exists votes_favorite integer not null default 0;
+alter table public.projects add column if not exists votes_potential integer not null default 0;
+alter table public.projects add column if not exists votes_technical integer not null default 0;
+alter table public.projects add column if not exists want_more_count integer not null default 0;
+create unique index if not exists idx_projects_slug_unique on public.projects (slug);
 
 create index if not exists idx_projects_status_created on public.projects (status, created_at desc);
 create index if not exists idx_projects_category on public.projects (category);

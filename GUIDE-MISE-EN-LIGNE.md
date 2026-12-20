@@ -9,7 +9,7 @@ Ce guide explique pas à pas comment déployer **L'Atelier IA V2.1** gratuitemen
 1. Connecte-toi sur [supabase.com](https://supabase.com) et ouvre (ou crée) ton projet.
 2. Dans le menu à gauche, clique sur **SQL Editor** → **New query**.
 3. Copie-colle tout le contenu du fichier `supabase/schema.sql` puis clique sur **Run**.
-   - *(Si tu avais déjà lancé une ancienne version, exécute d'abord `drop table if exists public.reports, public.project_votes, public.comments, public.projects, public.profiles cascade;` avant de lancer le script V2.1.)*
+   - Le script `supabase/schema.sql` est **non destructif** : il ne supprime aucune table ni aucune donnée existante. Tu peux le relancer sans risque (il crée seulement ce qui manque et met à jour les fonctions et règles de sécurité).
 4. Dans **Project Settings → API**, récupère :
    - **Project URL** (`NEXT_PUBLIC_SUPABASE_URL`)
    - **anon public** key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`)

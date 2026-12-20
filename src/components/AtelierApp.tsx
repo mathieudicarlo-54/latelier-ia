@@ -31,7 +31,7 @@ import {
 } from "@/lib/types";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { SEED_COMMENTS, SEED_PROJECTS, SEED_REPORTS } from "@/lib/seedData";
-import { loadVotedKeys, makeVoteKey, saveVotedKeys } from "@/lib/votes";
+import { isVoteConfirmed, loadVotedKeys, makeVoteKey, saveVotedKeys, VOTE_ERROR_MESSAGE } from "@/lib/votes";
 import AuroraCanvas from "./AuroraCanvas";
 import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
@@ -271,6 +271,11 @@ export default function AtelierApp() {
         body: JSON.stringify({ projectId, voteType }),
       });
 
+
+      if (!isVoteConfirmed(res.status)) {
+        showToast(VOTE_ERROR_MESSAGE);
+        return;
+      }
       const payload = (await res.json()) as {
         alreadyVoted?: boolean;
         counts?: Partial<Project> | null;
@@ -299,7 +304,7 @@ export default function AtelierApp() {
         showToast("Vote enregistré, merci pour ton retour !");
       }
     } catch {
-      showToast("Impossible d'enregistrer le vote pour le moment.");
+      showToast(VOTE_ERROR_MESSAGE);
     }
   };
 

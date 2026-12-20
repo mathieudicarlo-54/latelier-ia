@@ -19,9 +19,11 @@ import {
 } from "@/lib/types";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
+  isVoteConfirmed,
   loadVotedKeys,
   makeVoteKey,
   saveVotedKeys,
+  VOTE_ERROR_MESSAGE,
 } from "@/lib/votes";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
@@ -54,6 +56,7 @@ export default function CreationDetailClient({
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
   const [votedKeys, setVotedKeys] = useState<string[]>([]);
   const [voteNotice, setVoteNotice] = useState<string | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const [authorName, setAuthorName] = useState("");
   const [content, setContent] = useState("");
   const [honeypot, setHoneypot] = useState("");
@@ -70,6 +73,7 @@ export default function CreationDetailClient({
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
     setVoteNotice(null);
+    setVoteError(null);
 
     try {
       const headers: Record<string, string> = {
@@ -89,6 +93,11 @@ export default function CreationDetailClient({
         body: JSON.stringify({ projectId, voteType }),
       });
 
+
+      if (!isVoteConfirmed(res.status)) {
+        setVoteError(VOTE_ERROR_MESSAGE);
+        return;
+      }
       const payload = (await res.json()) as {
         alreadyVoted?: boolean;
         counts?: Partial<Project> | null;
@@ -111,7 +120,7 @@ export default function CreationDetailClient({
         );
       }
     } catch {
-      setVoteNotice("Impossible d'enregistrer le vote pour le moment.");
+      setVoteError(VOTE_ERROR_MESSAGE);
     }
   };
 
@@ -309,6 +318,7 @@ export default function CreationDetailClient({
               project={project}
               votedKeys={votedKeys}
               onCastVote={handleCastVote}
+              errorMessage={voteError}
             />
 
             {voteNotice && (

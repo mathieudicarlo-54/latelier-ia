@@ -20,6 +20,7 @@ interface VotePanelProps {
   project: Project;
   votedKeys: string[];
   onCastVote: (projectId: string, voteType: VoteType) => void;
+  errorMessage?: string | null;
 }
 
 const ICONS: Record<Exclude<VoteType, "want_more">, React.ComponentType<{ className?: string }>> = {
@@ -34,6 +35,7 @@ export default function VotePanel({
   project,
   votedKeys,
   onCastVote,
+  errorMessage = null,
 }: VotePanelProps) {
   const cat = CATEGORY_MAP[project.category];
   const hasWantMore = votedKeys.includes(makeVoteKey(project.id, "want_more"));
@@ -72,6 +74,12 @@ export default function VotePanel({
           </span>
         </button>
       </div>
+
+      {errorMessage && (
+        <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+          {errorMessage}
+        </p>
+      )}
 
       {/* 5 Independent Rating Criteria */}
       <div className="border-t border-slate-200/70 pt-4 dark:border-white/10">

@@ -71,3 +71,11 @@ export function voteTypeToField(
       return "want_more_count";
   }
 }
+
+export const VOTE_ERROR_MESSAGE =
+  "Impossible d'enregistrer votre vote pour le moment. Réessayez dans un instant.";
+
+// Seuls HTTP 200 (accepté) et HTTP 409 (déjà voté) marquent le vote côté navigateur.
+export function isVoteConfirmed(status: number): boolean {
+  return status === 200 || status === 409;
+}
