@@ -37,6 +37,7 @@ import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
 import EditProjectModal from "./EditProjectModal";
 import AuthModal from "./AuthModal";
+import AccountModal from "./AccountModal";
 import SubmitForm, { type NewProjectPayload } from "./SubmitForm";
 import AdminPanel from "./AdminPanel";
 
@@ -72,6 +73,8 @@ export default function AtelierApp() {
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [showDeletedBanner, setShowDeletedBanner] = useState(false);
 
   // Retour depuis le lien de confirmation e-mail
   useEffect(() => {
@@ -613,7 +616,38 @@ export default function AtelierApp() {
     }
     setUser(null);
     setMobileMenuOpen(false);
+    setAccountModalOpen(false);
     if (activeTab === "admin") setActiveTab("explore");
+  };
+
+  const handleDeleteAccount = async (): Promise<string | null> => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return "Suppression indisponible pour le moment.";
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return "Session expirée. Reconnecte-toi puis réessaie.";
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        return body?.error || "La suppression a échoué. Réessaie dans un instant.";
+      }
+    } catch {
+      return "Connexion impossible. Vérifie ta connexion internet et réessaie.";
+    }
+    const deletedId = user.id;
+    await supabase.auth.signOut().catch(() => undefined);
+    setProjects((prev) => prev.filter((pr) => pr.creator_id !== deletedId));
+    setUser(null);
+    setAccountModalOpen(false);
+    setMobileMenuOpen(false);
+    setActiveTab("explore");
+    setShowDeletedBanner(true);
+    window.setTimeout(() => setShowDeletedBanner(false), 8000);
+    return null;
   };
 
   const selectTab = (tab: ActiveTab) => {
@@ -634,6 +668,17 @@ export default function AtelierApp() {
               <p className="text-slate-600 dark:text-slate-300">Bienvenue sur L&apos;Atelier IA, tu es bien connecté.</p>
             </div>
             <button type="button" onClick={() => setShowConfirmedBanner(false)} aria-label="Fermer" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+      {showDeletedBanner && (
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
+          <div className="flex items-start gap-3 rounded-2xl border border-violet-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-violet-400/30 dark:bg-[#0d1226]/95">
+            <span className="mt-0.5 text-lg" aria-hidden>👋</span>
+            <p className="flex-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Ton compte a bien été supprimé.</p>
+            <button type="button" onClick={() => setShowDeletedBanner(false)} aria-label="Fermer" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -729,9 +774,14 @@ export default function AtelierApp() {
             <div className="hidden items-center gap-2 md:flex">
               {user ? (
                 <>
-                  <span className="max-w-[120px] truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setAccountModalOpen(true)}
+                    title="Mon compte"
+                    className="max-w-[140px] truncate rounded-full px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
                     {user.name}
-                  </span>
+                  </button>
                   <button
                     type="button"
                     onClick={handleSignOut}
@@ -826,9 +876,16 @@ export default function AtelierApp() {
               <div className="mt-1.5 border-t border-slate-200/80 pt-2 dark:border-white/10">
                 {user ? (
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <span className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Connecté : {user.name}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setAccountModalOpen(true);
+                      }}
+                      className="truncate rounded-xl px-2 py-2 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+                    >
+                      Mon compte : {user.name}
+                    </button>
                     <button
                       type="button"
                       onClick={handleSignOut}
@@ -1189,6 +1246,16 @@ export default function AtelierApp() {
           onSupabaseSignIn={handleSupabaseSignIn}
           onSupabaseSignUp={handleSupabaseSignUp}
           onDemoLogin={handleDemoLogin}
+        />
+      )}
+
+      {accountModalOpen && user && (
+        <AccountModal
+          name={user.name}
+          demoMode={demoMode}
+          onClose={() => setAccountModalOpen(false)}
+          onSignOut={handleSignOut}
+          onDeleteAccount={handleDeleteAccount}
         />
       )}
     </div>
