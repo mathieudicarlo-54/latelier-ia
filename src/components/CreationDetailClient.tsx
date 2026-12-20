@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Trash2,
   ArrowLeft,
   ExternalLink,
   Flag,
@@ -68,6 +70,12 @@ export default function CreationDetailClient({
   const [reportOpen, setReportOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const router = useRouter();
+  const canManage = isAdmin || Boolean(currentUserId && project.creator_id && project.creator_id === currentUserId);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const cat = CATEGORY_MAP[project.category];
@@ -84,7 +92,7 @@ export default function CreationDetailClient({
     const check = async () => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) {
-        if (!cancelled) setIsAdmin(false);
+        if (!cancelled) { setIsAdmin(false); setCurrentUserId(null); }
         return;
       }
       const { data: profile } = await supabase
@@ -92,7 +100,7 @@ export default function CreationDetailClient({
         .select("role")
         .eq("id", data.user.id)
         .maybeSingle();
-      if (!cancelled) setIsAdmin(profile?.role === "admin");
+      if (!cancelled) { setIsAdmin(profile?.role === "admin"); setCurrentUserId(data.user.id); }
     };
     check();
     const { data: sub } = supabase.auth.onAuthStateChange(() => {
@@ -106,13 +114,33 @@ export default function CreationDetailClient({
 
   const handleSaveEdit = async (projectId: string, updates: Partial<Project>) => {
     const supabase = getSupabaseClient();
+    const payload: Partial<Project> = { ...updates };
+    if (!isAdmin) { delete payload.status; delete payload.featured; }
     if (supabase) {
-      const { error } = await supabase.from("projects").update(updates).eq("id", projectId);
+      const { error } = await supabase.from("projects").update(payload).eq("id", projectId);
       if (error) throw new Error(error.message);
     }
-    setProject((prev) => ({ ...prev, ...updates }));
+    setProject((prev) => ({ ...prev, ...payload }));
     setSaveNotice("Fiche mise à jour.");
     window.setTimeout(() => setSaveNotice(null), 3500);
+  };
+
+  const handleDelete = async () => {
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase.from("projects").delete().eq("id", project.id).select("id");
+        if (error) throw new Error(error.message);
+        if (!data || data.length === 0) throw new Error("Suppression refusée : tu ne peux supprimer que tes propres créations.");
+      }
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Impossible de supprimer cette création.");
+      setDeleting(false);
+    }
   };
 
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
@@ -319,7 +347,7 @@ export default function CreationDetailClient({
                     Lien bientôt disponible
                   </span>
                 )}
-                {isAdmin && (
+                {canManage && (
                   <button
                     type="button"
                     onClick={() => setEditOpen(true)}
@@ -329,6 +357,18 @@ export default function CreationDetailClient({
                     <span>Modifier</span>
                   </button>
                 )}
+{canManage && (confirmDelete ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <button type="button" disabled={deleting} onClick={handleDelete} className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50">
+                      <Trash2 className="h-3.5 w-3.5" /><span>{deleting ? "Suppression..." : "Confirmer la suppression"}</span>
+                    </button>
+                    <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-full border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:border-white/15 dark:text-slate-400">Annuler</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-300">
+                    <Trash2 className="h-3.5 w-3.5" /><span>Supprimer</span>
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={() => setReportOpen(true)}
@@ -340,6 +380,9 @@ export default function CreationDetailClient({
               </div>
             </div>
 
+            {deleteError && (
+              <p className="rounded-xl bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{deleteError}</p>
+            )}
             {saveNotice && (
               <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {saveNotice}
@@ -488,6 +531,7 @@ export default function CreationDetailClient({
           project={project}
           onClose={() => setEditOpen(false)}
           onSave={handleSaveEdit}
+          isAdmin={isAdmin}
         />
       )}
 

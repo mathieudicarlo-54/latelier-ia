@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   ExternalLink,
   Flag,
+  Pencil,
+  Trash2,
   MessageCircle,
   Send,
   Sparkles,
@@ -26,6 +28,9 @@ import VotePanel from "./VotePanel";
 import ReportModal from "./ReportModal";
 
 interface ProjectModalProps {
+  canManage?: boolean;
+  onEdit?: () => void;
+  onDelete?: (projectId: string) => Promise<void>;
   project: Project;
   comments: CommentItem[];
   votedKeys: string[];
@@ -65,6 +70,9 @@ export default function ProjectModal({
   onCastVote,
   onAddComment,
   onSubmitReport,
+  canManage = false,
+  onEdit,
+  onDelete,
 }: ProjectModalProps) {
   const cat = CATEGORY_MAP[project.category];
   const [authorName, setAuthorName] = useState(defaultAuthorName);
@@ -73,6 +81,20 @@ export default function ProjectModal({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const handleDelete = async () => {
+    if (!onDelete) return;
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      await onDelete(project.id);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Impossible de supprimer cette création.");
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -212,6 +234,23 @@ export default function ProjectModal({
                   </span>
                 )}
 
+{canManage && onEdit && (
+                  <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300">
+                    <Pencil className="h-3.5 w-3.5" /><span>Modifier</span>
+                  </button>
+                )}
+                {canManage && onDelete && (confirmDelete ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <button type="button" disabled={deleting} onClick={handleDelete} className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50">
+                      <Trash2 className="h-3.5 w-3.5" /><span>{deleting ? "Suppression..." : "Confirmer la suppression"}</span>
+                    </button>
+                    <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-full border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:border-white/15 dark:text-slate-400">Annuler</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-300">
+                    <Trash2 className="h-3.5 w-3.5" /><span>Supprimer</span>
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={() => setReportOpen(true)}
@@ -221,6 +260,9 @@ export default function ProjectModal({
                   <span>Signaler</span>
                 </button>
               </div>
+              {deleteError && (
+                <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{deleteError}</p>
+              )}
             </div>
 
             {project.video_url && (

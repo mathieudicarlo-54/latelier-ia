@@ -9,13 +9,15 @@ interface EditProjectModalProps {
   project: Project;
   onClose: () => void;
   onSave: (projectId: string, updates: Partial<Project>) => Promise<void>;
+  /** Les champs admin (statut, sélection) ne sont jamais envoyés par cette fenêtre. */
+  isAdmin?: boolean;
 }
 
 const inputCls =
   "w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white";
 const labelCls = "mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300";
 
-export default function EditProjectModal({ project, onClose, onSave }: EditProjectModalProps) {
+export default function EditProjectModal({ project, onClose, onSave, isAdmin = false }: EditProjectModalProps) {
   const id = project.identity || ({} as TransparencyIdentity);
   const [title, setTitle] = useState(project.title);
   const [category, setCategory] = useState<CategoryId>(project.category);
@@ -85,7 +87,7 @@ export default function EditProjectModal({ project, onClose, onSave }: EditProje
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/75 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose} role="dialog" aria-modal="true">
       <div onClick={(e) => e.stopPropagation()} className="animate-scale-in relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-white/15 dark:bg-slate-900 sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-6">
-          <h2 className="min-w-0 truncate font-display text-lg font-bold text-slate-900 dark:text-white">Modifier « {project.title} »</h2>
+          <h2 data-admin={isAdmin ? "1" : "0"} className="min-w-0 truncate font-display text-lg font-bold text-slate-900 dark:text-white">Modifier « {project.title} »</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="shrink-0 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white">
             <X className="h-5 w-5" />
           </button>

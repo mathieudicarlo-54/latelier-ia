@@ -293,14 +293,34 @@ create policy "projects_insert_authenticated_pending"
   );
 
 drop policy if exists "projects_update_admin_only" on public.projects;
-create policy "projects_update_admin_only"
+drop policy if exists "projects_update_owner_or_admin" on public.projects;
+create policy "projects_update_owner_or_admin"
   on public.projects for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (auth.uid() = creator_id or public.is_admin())
+  with check (auth.uid() = creator_id or public.is_admin());
 
 drop policy if exists "projects_delete_admin_only" on public.projects;
-create policy "projects_delete_admin_only"
+drop policy if exists "projects_delete_owner_or_admin" on public.projects;
+create policy "projects_delete_owner_or_admin"
   on public.projects for delete to authenticated
-  using (public.is_admin());
+  using (auth.uid() = creator_id or public.is_admin());
+
+create or replace function public.prevent_creator_admin_fields()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.status := old.status;
+    new.featured := old.featured;
+    new.creator_id := old.creator_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_prevent_creator_admin_fields on public.projects;
+create trigger trg_prevent_creator_admin_fields
+  before update on public.projects
+  for each row execute function public.prevent_creator_admin_fields();
 
 -- Project votes : aucune politique publique (acces exclusif via service_role / /api/vote)
 

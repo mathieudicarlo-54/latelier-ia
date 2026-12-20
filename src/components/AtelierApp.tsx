@@ -35,6 +35,7 @@ import { isVoteConfirmed, loadVotedKeys, makeVoteKey, saveVotedKeys, VOTE_ERROR_
 import AuroraCanvas from "./AuroraCanvas";
 import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
+import EditProjectModal from "./EditProjectModal";
 import AuthModal from "./AuthModal";
 import SubmitForm, { type NewProjectPayload } from "./SubmitForm";
 import AdminPanel from "./AdminPanel";
@@ -67,6 +68,7 @@ export default function AtelierApp() {
   );
   const [votedKeys, setVotedKeys] = useState<string[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
@@ -525,15 +527,20 @@ export default function AtelierApp() {
     updates: Partial<Project>
   ) => {
     const supabase = getSupabaseClient();
+    const payload: Partial<Project> = { ...updates };
+    if (!user?.isAdmin) {
+      delete payload.status;
+      delete payload.featured;
+    }
     if (supabase) {
       const { error } = await supabase
         .from("projects")
-        .update(updates)
+        .update(payload)
         .eq("id", projectId);
       if (error) throw new Error(error.message);
     }
     setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, ...updates } : p))
+      prev.map((p) => (p.id === projectId ? { ...p, ...payload } : p))
     );
     showToast("Création mise à jour.");
   };
@@ -541,11 +548,14 @@ export default function AtelierApp() {
   const handleDeleteProject = async (projectId: string) => {
     const supabase = getSupabaseClient();
     if (supabase) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("projects")
         .delete()
-        .eq("id", projectId);
+        .eq("id", projectId)
+        .select("id");
       if (error) throw new Error(error.message);
+      if (!data || data.length === 0)
+        throw new Error("Suppression refusée : tu ne peux supprimer que tes propres créations.");
     }
     setProjects((prev) => prev.filter((p) => p.id !== projectId));
     setComments((prev) => prev.filter((c) => c.project_id !== projectId));
@@ -1147,8 +1157,29 @@ export default function AtelierApp() {
           onCastVote={handleCastVote}
           onAddComment={handleAddComment}
           onSubmitReport={handleSubmitReport}
+          canManage={Boolean(
+            user &&
+              (user.isAdmin ||
+                (selectedProject.creator_id &&
+                  selectedProject.creator_id === user.id))
+          )}
+          onEdit={() => setEditingProjectId(selectedProject.id)}
+          onDelete={handleDeleteProject}
         />
       )}
+
+      {editingProjectId &&
+        (() => {
+          const ep = projects.find((p) => p.id === editingProjectId);
+          return ep ? (
+            <EditProjectModal
+              project={ep}
+              isAdmin={Boolean(user?.isAdmin)}
+              onClose={() => setEditingProjectId(null)}
+              onSave={handleUpdateProject}
+            />
+          ) : null;
+        })()}
 
       {/* Auth Modal */}
       {authModalOpen && (
