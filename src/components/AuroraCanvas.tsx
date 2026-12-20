@@ -35,6 +35,7 @@ export default function AuroraCanvas({ theme }: AuroraCanvasProps) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    if (!window.matchMedia("(min-width: 768px)").matches) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let rafId = 0;
     let width = 0;
@@ -43,8 +44,11 @@ export default function AuroraCanvas({ theme }: AuroraCanvasProps) {
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = Math.max(1, Math.floor(rect.width));
-      height = Math.max(1, Math.floor(rect.height));
+      const nextW = Math.max(1, Math.floor(rect.width));
+      const nextH = Math.max(1, Math.floor(rect.height));
+      if (nextW === width && Math.abs(nextH - height) < 80) return;
+      width = nextW;
+      height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

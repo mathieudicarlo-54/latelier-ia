@@ -554,7 +554,7 @@ export default function AtelierApp() {
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
       {/* Sticky Glass Header — 100% responsive mobile (375px) + desktop */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/85">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white dark:border-white/10 dark:bg-[#070914] md:bg-white/85 md:backdrop-blur-xl md:dark:bg-[#070914]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           {/* Brand */}
           <button
@@ -804,11 +804,14 @@ export default function AtelierApp() {
 
       {/* Hero Banner */}
       {activeTab === "explore" && (
-        <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-white/10">
-          <AuroraCanvas theme={theme} />
+        <section className="relative isolate z-0 overflow-hidden border-b border-slate-200/70 dark:border-white/10">
+          <div aria-hidden="true" className="aurora-css pointer-events-none absolute inset-0 md:hidden" />
+          <div className="pointer-events-none absolute inset-0 hidden md:block">
+            <AuroraCanvas theme={theme} />
+          </div>
 
           <div className="relative mx-auto max-w-7xl px-4 py-12 text-center sm:px-6 sm:py-20">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-300/70 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-300/70 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm md:backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
               <span className="truncate">
                 Transparence 100 % IA · 8 catégories
@@ -840,7 +843,7 @@ export default function AtelierApp() {
               </button>
               <a
                 href="#galerie"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 md:backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
               >
                 Explorer la galerie ({approvedProjects.length})
               </a>
