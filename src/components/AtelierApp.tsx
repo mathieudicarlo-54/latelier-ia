@@ -69,6 +69,29 @@ export default function AtelierApp() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   const [user, setUser] = useState<AppUser | null>(null);
+  const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
+
+  // Retour depuis le lien de confirmation e-mail
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("confirmed") === "1";
+    const fromHash = /type=signup/.test(window.location.hash);
+    if (!fromQuery && !fromHash) return;
+    setShowConfirmedBanner(true);
+    // Laisse Supabase lire le #access_token avant de nettoyer l'URL
+    const cleanTimer = window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("confirmed");
+      if (/access_token|type=signup/.test(url.hash)) url.hash = "";
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }, 1500);
+    const hideTimer = window.setTimeout(() => setShowConfirmedBanner(false), 8000);
+    return () => {
+      window.clearTimeout(cleanTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(!demoMode);
 
@@ -551,7 +574,10 @@ export default function AtelierApp() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName } },
+      options: {
+        emailRedirectTo: window.location.origin + "/?confirmed=1",
+        data: { display_name: displayName },
+      },
     });
     if (error) throw new Error(error.message);
     if (!data.session) {
@@ -589,6 +615,20 @@ export default function AtelierApp() {
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
+      {showConfirmedBanner && (
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
+          <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-emerald-400/30 dark:bg-[#0d1226]/95">
+            <span className="mt-0.5 text-lg" aria-hidden>✅</span>
+            <div className="flex-1 text-sm">
+              <p className="font-semibold text-emerald-700 dark:text-emerald-300">Compte confirmé !</p>
+              <p className="text-slate-600 dark:text-slate-300">Bienvenue sur L&apos;Atelier IA, tu es bien connecté.</p>
+            </div>
+            <button type="button" onClick={() => setShowConfirmedBanner(false)} aria-label="Fermer" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
       {/* Sticky Glass Header — 100% responsive mobile (375px) + desktop */}
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white dark:border-white/10 dark:bg-[#070914] md:bg-white/85 md:backdrop-blur-xl md:dark:bg-[#070914]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
