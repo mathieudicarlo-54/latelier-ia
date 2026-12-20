@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import MediaUrlField from "./MediaUrlField";
 import {
   CATEGORIES,
   type AppUser,
@@ -26,6 +27,8 @@ export interface NewProjectPayload {
   ai_tools: string[];
   creator_name: string;
   project_url: string;
+  cover_url: string;
+  video_url: string;
   identity: TransparencyIdentity;
   coverFile: File | null;
   audioFile: File | null;
@@ -59,7 +62,9 @@ export default function SubmitForm({
   const [pricing, setPricing] = useState<"Gratuit" | "Payant">("Gratuit");
   const [priceAmount, setPriceAmount] = useState("");
 
-  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverUrl, setCoverUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +124,8 @@ export default function SubmitForm({
         ai_tools: aiTools.length > 0 ? aiTools : ["IA"],
         creator_name: creatorName.trim() || user.name || "Créateur",
         project_url: projectUrl.trim(),
+        cover_url: coverUrl.trim(),
+        video_url: videoUrl.trim(),
         identity: {
           concept: concept.trim() || "Humain",
           production: production.trim() || "Générée avec l'IA",
@@ -128,7 +135,7 @@ export default function SubmitForm({
           pricing,
           price_amount: pricing === "Payant" ? priceAmount.trim() : undefined,
         },
-        coverFile,
+        coverFile: null,
         audioFile,
       });
       setTitle("");
@@ -136,7 +143,8 @@ export default function SubmitForm({
       setDescription("");
       setToolsText("");
       setProjectUrl("");
-      setCoverFile(null);
+      setCoverUrl("");
+      setVideoUrl("");
       setAudioFile(null);
       setSubmitted(true);
     } catch (err) {
@@ -399,7 +407,7 @@ export default function SubmitForm({
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Lien vers le projet final
+              🎮 Lien vers le jeu / projet final
             </label>
             <div className="relative">
               <LinkIcon className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
@@ -407,7 +415,7 @@ export default function SubmitForm({
                 type="url"
                 value={projectUrl}
                 onChange={(e) => setProjectUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder="https://mon-compte.itch.io/mon-jeu"
                 className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
               />
             </div>
@@ -416,21 +424,10 @@ export default function SubmitForm({
 
         {/* Media Uploads */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-violet-500 dark:border-white/15 dark:bg-white/[0.02]">
-            <ImagePlus className="h-6 w-6 text-violet-500" />
-            <span className="mt-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              {coverFile ? coverFile.name : "Image de couverture (16:9)"}
-            </span>
-            <span className="mt-0.5 text-[11px] text-slate-400">
-              PNG, JPG ou WebP
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-            />
-          </label>
+          <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+            <MediaUrlField kind="image" label="Image de couverture (16:9)" value={coverUrl} onChange={setCoverUrl} onUploadingChange={setUploading} />
+            <MediaUrlField kind="video" label="Vidéo de démo (YouTube, Vimeo ou MP4)" value={videoUrl} onChange={setVideoUrl} onUploadingChange={setUploading} />
+          </div>
 
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-emerald-500 dark:border-white/15 dark:bg-white/[0.02]">
             <Music className="h-6 w-6 text-emerald-500" />
@@ -457,7 +454,7 @@ export default function SubmitForm({
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || uploading}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
         >
           <Send className="h-4 w-4" />

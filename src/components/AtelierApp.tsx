@@ -388,7 +388,7 @@ export default function AtelierApp() {
   // Creator submission handler
   const handleSubmitProject = async (payload: NewProjectPayload) => {
     const supabase = getSupabaseClient();
-    let coverUrl: string | null = null;
+    let coverUrl: string | null = payload.cover_url || null;
     let audioUrl: string | null = null;
     const baseSlug = slugify(payload.title);
     const uniqueSlug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
@@ -430,6 +430,7 @@ export default function AtelierApp() {
           identity: payload.identity,
           cover_url: coverUrl,
           audio_url: audioUrl,
+          video_url: payload.video_url || null,
           project_url: payload.project_url || "",
           featured: false,
           status: "pending",
@@ -462,6 +463,7 @@ export default function AtelierApp() {
       cover_url: coverUrl,
       cover_variant: null,
       audio_url: audioUrl,
+      video_url: payload.video_url || null,
       project_url: payload.project_url || "",
       featured: false,
       status: "pending",

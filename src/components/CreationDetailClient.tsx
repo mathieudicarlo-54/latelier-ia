@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ExternalLink,
   Flag,
+  Pencil,
   MessageCircle,
   Send,
   Sparkles,
@@ -30,6 +31,8 @@ import AudioPlayer from "./AudioPlayer";
 import TransparencyCard from "./TransparencyCard";
 import VotePanel from "./VotePanel";
 import ReportModal from "./ReportModal";
+import VideoPlayer from "./VideoPlayer";
+import EditProjectModal from "./EditProjectModal";
 
 interface CreationDetailClientProps {
   initialProject: Project;
@@ -63,12 +66,54 @@ export default function CreationDetailClient({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const cat = CATEGORY_MAP[project.category];
 
   useEffect(() => {
     setVotedKeys(loadVotedKeys());
   }, []);
+
+  // Vérifie côté client si l'utilisateur connecté est admin (profiles.role === 'admin')
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    let cancelled = false;
+    const check = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) {
+        if (!cancelled) setIsAdmin(false);
+        return;
+      }
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (!cancelled) setIsAdmin(profile?.role === "admin");
+    };
+    check();
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      check();
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleSaveEdit = async (projectId: string, updates: Partial<Project>) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase.from("projects").update(updates).eq("id", projectId);
+      if (error) throw new Error(error.message);
+    }
+    setProject((prev) => ({ ...prev, ...updates }));
+    setSaveNotice("Fiche mise à jour.");
+    window.setTimeout(() => setSaveNotice(null), 3500);
+  };
 
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
@@ -274,6 +319,16 @@ export default function CreationDetailClient({
                     Lien bientôt disponible
                   </span>
                 )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Modifier</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setReportOpen(true)}
@@ -284,6 +339,19 @@ export default function CreationDetailClient({
                 </button>
               </div>
             </div>
+
+            {saveNotice && (
+              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {saveNotice}
+              </p>
+            )}
+
+            {project.video_url && (
+              <section className="space-y-2">
+                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">Démo vidéo</h2>
+                <VideoPlayer url={project.video_url} title={project.title} />
+              </section>
+            )}
 
             {project.audio_url && (
               <AudioPlayer src={project.audio_url} accentColor={cat.color} />
@@ -414,6 +482,14 @@ export default function CreationDetailClient({
           </div>
         </div>
       </main>
+
+      {editOpen && (
+        <EditProjectModal
+          project={project}
+          onClose={() => setEditOpen(false)}
+          onSave={handleSaveEdit}
+        />
+      )}
 
       {reportOpen && (
         <ReportModal

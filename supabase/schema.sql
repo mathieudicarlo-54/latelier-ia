@@ -107,6 +107,7 @@ alter table public.projects add column if not exists votes_favorite integer not 
 alter table public.projects add column if not exists votes_potential integer not null default 0;
 alter table public.projects add column if not exists votes_technical integer not null default 0;
 alter table public.projects add column if not exists want_more_count integer not null default 0;
+alter table public.projects add column if not exists video_url text;
 create unique index if not exists idx_projects_slug_unique on public.projects (slug);
 
 create index if not exists idx_projects_status_created on public.projects (status, created_at desc);
@@ -361,9 +362,17 @@ grant select, update, delete on public.reports to authenticated;
 grant select, update on public.profiles to authenticated;
 
 -- 9. Bucket Storage 'media' pour les couvertures et extraits audio MP3
-insert into storage.buckets (id, name, public)
-values ('media', 'media', true)
-on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'media', 'media', true, 52428800,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif',
+        'video/mp4', 'video/webm', 'video/quicktime',
+        'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg']
+)
+on conflict (id) do update set
+  public = true,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "media_public_read" on storage.objects;
 create policy "media_public_read"
@@ -374,6 +383,17 @@ drop policy if exists "media_authenticated_upload" on storage.objects;
 create policy "media_authenticated_upload"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'media');
+
+drop policy if exists "media_authenticated_update" on storage.objects;
+create policy "media_authenticated_update"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'media' and owner = auth.uid())
+  with check (bucket_id = 'media');
+
+drop policy if exists "media_authenticated_delete_own" on storage.objects;
+create policy "media_authenticated_delete_own"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and owner = auth.uid());
 
 drop policy if exists "media_admin_delete" on storage.objects;
 create policy "media_admin_delete"

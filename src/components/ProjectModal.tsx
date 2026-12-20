@@ -20,6 +20,7 @@ import {
 } from "@/lib/types";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
+import VideoPlayer from "./VideoPlayer";
 import TransparencyCard from "./TransparencyCard";
 import VotePanel from "./VotePanel";
 import ReportModal from "./ReportModal";
@@ -221,6 +222,13 @@ export default function ProjectModal({
                 </button>
               </div>
             </div>
+
+            {project.video_url && (
+              <div className="space-y-2">
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Démo vidéo</h3>
+                <VideoPlayer url={project.video_url} title={project.title} />
+              </div>
+            )}
 
             {project.audio_url && (
               <AudioPlayer src={project.audio_url} accentColor={cat.color} />

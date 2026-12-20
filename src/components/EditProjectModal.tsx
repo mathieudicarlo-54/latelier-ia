@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Save, X } from "lucide-react";
+import MediaUrlField from "./MediaUrlField";
 import { CATEGORIES, type CategoryId, type Project, type TransparencyIdentity } from "@/lib/types";
 
 interface EditProjectModalProps {
@@ -23,6 +24,8 @@ export default function EditProjectModal({ project, onClose, onSave }: EditProje
   const [projectUrl, setProjectUrl] = useState(project.project_url || "");
   const [coverUrl, setCoverUrl] = useState(project.cover_url || "");
   const [audioUrl, setAudioUrl] = useState(project.audio_url || "");
+  const [videoUrl, setVideoUrl] = useState(project.video_url || "");
+  const [uploading, setUploading] = useState(false);
   const [tools, setTools] = useState(project.ai_tools.join(", "));
   const [concept, setConcept] = useState(id.concept || "");
   const [production, setProduction] = useState(id.production || "");
@@ -58,6 +61,7 @@ export default function EditProjectModal({ project, onClose, onSave }: EditProje
         project_url: url,
         cover_url: coverUrl.trim() || null,
         audio_url: audioUrl.trim() || null,
+        video_url: videoUrl.trim() || null,
         ai_tools: tools.split(",").map((t) => t.trim()).filter(Boolean),
         identity: {
           concept: concept.trim(),
@@ -99,11 +103,13 @@ export default function EditProjectModal({ project, onClose, onSave }: EditProje
             </div>
             <div><label className={labelCls}>Pitch</label><input className={inputCls} value={pitch} maxLength={280} onChange={(e) => setPitch(e.target.value)} /></div>
             <div><label className={labelCls}>Description</label><textarea className={inputCls} rows={4} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-            <div><label className={labelCls}>Lien du projet (itch.io, téléchargement, jeu en ligne…)</label><input className={inputCls} type="url" placeholder="https://..." value={projectUrl} onChange={(e) => setProjectUrl(e.target.value)} /></div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div><label className={labelCls}>Image de couverture (URL)</label><input className={inputCls} placeholder="/demos/... ou https://..." value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} /></div>
-              <div><label className={labelCls}>Lien audio (URL)</label><input className={inputCls} placeholder="/demos/... ou https://..." value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} /></div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-3">
+              <label className={labelCls}>🎮 Lien vers le jeu / projet (itch.io, téléchargement, jeu en ligne…)</label>
+              <input className={inputCls} type="url" placeholder="https://mon-compte.itch.io/mon-jeu" value={projectUrl} onChange={(e) => setProjectUrl(e.target.value)} />
             </div>
+            <MediaUrlField kind="image" label="Image de couverture" value={coverUrl} onChange={setCoverUrl} onUploadingChange={setUploading} />
+            <MediaUrlField kind="video" label="Vidéo de démo (YouTube, Vimeo ou MP4)" value={videoUrl} onChange={setVideoUrl} onUploadingChange={setUploading} />
+            <div><label className={labelCls}>Lien audio (URL)</label><input className={inputCls} placeholder="/demos/... ou https://..." value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} /></div>
             <div><label className={labelCls}>Outils IA (séparés par des virgules)</label><input className={inputCls} value={tools} onChange={(e) => setTools(e.target.value)} /></div>
 
             <div className="space-y-3 rounded-2xl border border-violet-500/25 bg-violet-500/[0.04] p-3 sm:p-4">
@@ -129,7 +135,7 @@ export default function EditProjectModal({ project, onClose, onSave }: EditProje
 
           <div className="flex justify-end gap-2 border-t border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-6">
             <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300">Annuler</button>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+            <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
               <Save className="h-3.5 w-3.5" />{saving ? "Enregistrement..." : "Enregistrer"}
             </button>
           </div>

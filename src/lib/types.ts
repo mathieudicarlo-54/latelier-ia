@@ -172,6 +172,7 @@ export interface Project {
   cover_url?: string | null;
   cover_variant?: string | null;
   audio_url?: string | null;
+  video_url?: string | null;
   project_url?: string | null;
   featured: boolean;
   status: ProjectStatus;
