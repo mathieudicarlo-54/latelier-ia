@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Flag, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Check, Clock, Flag, Pencil, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import {
   CATEGORY_MAP,
   type Project,
@@ -9,6 +9,7 @@ import {
   type ReportItem,
 } from "@/lib/types";
 import ProjectCover from "./ProjectCover";
+import EditProjectModal from "./EditProjectModal";
 
 interface AdminPanelProps {
   projects: Project[];
@@ -18,6 +19,8 @@ interface AdminPanelProps {
     updates: { status?: ProjectStatus; featured?: boolean }
   ) => Promise<void>;
   onResolveReport: (reportId: string) => Promise<void>;
+  onUpdateProject: (projectId: string, updates: Partial<Project>) => Promise<void>;
+  onDeleteProject: (projectId: string) => Promise<void>;
 }
 
 export default function AdminPanel({
@@ -25,7 +28,26 @@ export default function AdminPanel({
   reports,
   onModerate,
   onResolveReport,
+  onUpdateProject,
+  onDeleteProject,
 }: AdminPanelProps) {
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const runDelete = async (id: string) => {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await onDeleteProject(id);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Suppression impossible.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const [filter, setFilter] = useState<ProjectStatus | "reports">("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -219,6 +241,16 @@ export default function AdminPanel({
                     {p.featured ? "Retirer Sélection" : "Sélection semaine"}
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setEditingProject(p)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 disabled:opacity-50 dark:text-violet-300"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Modifier
+                  </button>
+
                   {p.status !== "rejected" && (
                     <button
                       type="button"
@@ -235,11 +267,54 @@ export default function AdminPanel({
                       Refuser
                     </button>
                   )}
+
+                  {confirmDeleteId === p.id ? (
+                    <div className="flex w-full flex-wrap gap-2 sm:flex-col">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => runDelete(p.id)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {isBusy ? "Suppression..." : "Confirmer la suppression"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setConfirmDeleteId(p.id)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 px-3.5 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/10 disabled:opacity-50 dark:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Supprimer
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+      {actionError && (
+        <p role="alert" className="mt-4 rounded-xl bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{actionError}</p>
+      )}
+
+      {editingProject && (
+        <EditProjectModal
+          project={editingProject}
+          onClose={() => setEditingProject(null)}
+          onSave={onUpdateProject}
+        />
       )}
     </div>
   );

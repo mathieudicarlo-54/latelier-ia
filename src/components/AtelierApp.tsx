@@ -495,6 +495,40 @@ export default function AtelierApp() {
     );
   };
 
+  const handleUpdateProject = async (
+    projectId: string,
+    updates: Partial<Project>
+  ) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("projects")
+        .update(updates)
+        .eq("id", projectId);
+      if (error) throw new Error(error.message);
+    }
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, ...updates } : p))
+    );
+    showToast("Création mise à jour.");
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("projects")
+        .delete()
+        .eq("id", projectId);
+      if (error) throw new Error(error.message);
+    }
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setComments((prev) => prev.filter((c) => c.project_id !== projectId));
+    setReports((prev) => prev.filter((r) => r.project_id !== projectId));
+    if (selectedProjectId === projectId) setSelectedProjectId(null);
+    showToast("Création supprimée définitivement.");
+  };
+
   const handleSupabaseSignIn = async (email: string, password: string) => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -1041,6 +1075,8 @@ export default function AtelierApp() {
             reports={reports}
             onModerate={handleModerate}
             onResolveReport={handleResolveReport}
+            onUpdateProject={handleUpdateProject}
+            onDeleteProject={handleDeleteProject}
           />
         )}
       </main>
