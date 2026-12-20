@@ -1,48 +1,54 @@
-# Guide de mise en ligne — L'Atelier IA V2 (latelieria.app)
+# Guide de mise en ligne — L'Atelier IA V2.1
 
-Ce guide explique pas à pas comment mettre **L'Atelier IA V2** en ligne gratuitement sur **Supabase + GitHub + Vercel**.
-
----
-
-## Nouveautés V2 déjà intégrées
-- **8 catégories :** Jeux vidéo, Livres, Images, Musiques, Applications, Vidéos, Créations 3D, Jeux de société.
-- **Carte d'identité de transparence** sur chaque fiche (Créateur, Concept, Production, Graphismes, Direction artistique, Tests, Prix).
-- **Notation sur 5 critères + bouton « Je veux voir la suite »** avec protection anti-faux-votes en base (`project_votes` + RPC `cast_project_vote`).
-- **Pages SEO individuelles** `/creation/[slug]` et **profils créateurs publics** `/createur/[slug]`.
-- **Modération complète :** limite de **3 soumissions/jour** par créateur (anti-spam IA) + bouton **Signaler** (`reports`) géré dans ton onglet **Admin**.
-- **Zéro faux chiffres :** tous les compteurs démarrent honnêtement à 0.
+Ce guide explique pas à pas comment déployer **L'Atelier IA V2.1** gratuitement sur **Supabase + GitHub + Vercel**, avec droits admin sécurisés côté base et protection anti-double vote côté serveur.
 
 ---
 
 ## Étape 1 — Préparer la base de données sur Supabase (gratuit)
 
-1. Connecte-toi sur [supabase.com](https://supabase.com) et ouvre (ou crée) ton projet `latelier-ia`.
+1. Connecte-toi sur [supabase.com](https://supabase.com) et ouvre (ou crée) ton projet.
 2. Dans le menu à gauche, clique sur **SQL Editor** → **New query**.
-3. Copie-colle tout le contenu du fichier `supabase/schema.sql`.
-   - *(Si tu avais déjà exécuté l'ancien script V1, lance d'abord `drop table if exists public.comments, public.projects cascade;` avant de lancer le nouveau script V2.)*
-4. **Important :** remplace `ton-email@exemple.com` (ligne 15) par **ton adresse email d'admin**.
-5. Clique sur **Run** → tu dois voir `Success. No rows returned`.
-6. Dans **Project Settings → API**, récupère :
-   - **Project URL**
-   - **anon public** key
+3. Copie-colle tout le contenu du fichier `supabase/schema.sql` puis clique sur **Run**.
+   - *(Si tu avais déjà lancé une ancienne version, exécute d'abord `drop table if exists public.reports, public.project_votes, public.comments, public.projects, public.profiles cascade;` avant de lancer le script V2.1.)*
+4. Dans **Project Settings → API**, récupère :
+   - **Project URL** (`NEXT_PUBLIC_SUPABASE_URL`)
+   - **anon public** key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+   - **service_role** key (`SUPABASE_SERVICE_ROLE_KEY`, utilisée uniquement côté serveur par `/api/vote`)
 
 ---
 
-## Étape 2 — Déployer automatiquement depuis GitHub sur Vercel (gratuit)
+## Étape 2 — Déployer sur Vercel depuis GitHub (gratuit)
 
-Le code V2 est déjà poussé sur ton dépôt GitHub `mathieudicarlo-54/latelier-ia`.
-
-1. Connecte-toi sur [vercel.com](https://vercel.com) avec GitHub → **Add New… → Project** → **Import** sur `latelier-ia`.
-2. Dans **Environment Variables**, ajoute ces **3 lignes** :
+1. Connecte-toi sur [vercel.com](https://vercel.com) avec GitHub → **Add New… → Project** → **Import** sur ton dépôt `latelier-ia`.
+2. Dans **Environment Variables**, ajoute :
    - `NEXT_PUBLIC_SUPABASE_URL` = ton *Project URL*
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = ta clé *anon public*
-   - `NEXT_PUBLIC_ADMIN_EMAIL` = ton adresse email d'admin (identique à `schema.sql`)
-3. Clique sur **Deploy** (en 1 à 2 minutes, ton site est en ligne !).
+   - `SUPABASE_SERVICE_ROLE_KEY` = ta clé *service_role* (côté serveur uniquement)
+   - `VOTE_SECRET` = une longue chaîne aléatoire de ton choix (pour signer les cookies de vote)
+   - *(Optionnel, plus tard)* `NEXT_PUBLIC_SITE_URL` = l'URL de ton futur nom de domaine (ex. `https://mon-domaine.fr`)
+3. Clique sur **Deploy**.
 
 ---
 
-## Étape 3 — Brancher `latelieria.app`
+## Étape 3 — Activer ton compte Administrateur dans Supabase
 
-1. Dans Vercel → **Settings → Domains** → ajoute `latelieria.app`.
-2. Recopie les 2 lignes DNS indiquées chez ton registrar (Cloudflare, Porkbun ou OVHcloud).
-3. Dans Supabase → **Authentication → URL Configuration**, renseigne `https://latelieria.app` en **Site URL**.
+Ton adresse email n'est jamais exposée dans le code public du site. Pour passer ton compte en administrateur :
+
+1. Ouvre ton site déployé, clique sur **Compte** et crée ton compte créateur.
+2. Retourne dans Supabase → **SQL Editor** et exécute cette commande en remplaçant `TON_EMAIL_ICI` :
+
+```sql
+update public.profiles
+set role = 'admin'
+where id = (select id from auth.users where email = 'TON_EMAIL_ICI');
+```
+
+3. Recharge la page du site : l'onglet **Admin** apparaît automatiquement pour valider, mettre en avant, refuser ou traiter les signalements.
+
+---
+
+## Étape 4 — Brancher ton futur nom de domaine (quand tu l'auras réservé)
+
+1. Dans Vercel → **Settings → Domains** → ajoute ton domaine et recopie les 2 lignes DNS chez ton registrar.
+2. Ajoute `NEXT_PUBLIC_SITE_URL=https://ton-domaine` dans les variables Vercel et redéploie.
+3. Dans Supabase → **Authentication → URL Configuration**, renseigne ton domaine en **Site URL**.

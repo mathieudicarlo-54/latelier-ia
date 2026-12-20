@@ -51,32 +51,32 @@ export default async function CreatorPage({ params }: PageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
+            className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="truncate">Retour à L&apos;Atelier IA</span>
           </Link>
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Profil créateur public
+          <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Profil créateur
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         {/* Creator Header Card */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-6 shadow-sm dark:border-white/10 dark:bg-slate-900/75 sm:p-8">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 font-display text-2xl font-bold text-white shadow-lg">
+        <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/75 sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
                 {profile.name.slice(0, 1).toUpperCase()}
               </div>
-              <div>
-                <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
+              <div className="min-w-0">
+                <h1 className="break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
                   {profile.name}
                 </h1>
                 <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -85,33 +85,33 @@ export default async function CreatorPage({ params }: PageProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 sm:shrink-0">
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-center dark:border-white/10 dark:bg-white/5">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:shrink-0">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-2 py-2.5 text-center dark:border-white/10 dark:bg-white/5 sm:px-4 sm:py-3">
                 <Layers className="mx-auto h-4 w-4 text-violet-500" />
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                <p className="mt-1 font-display text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-xl">
                   {projects.length}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
                   Créations
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-center dark:border-white/10 dark:bg-white/5">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-2 py-2.5 text-center dark:border-white/10 dark:bg-white/5 sm:px-4 sm:py-3">
                 <Sparkles className="mx-auto h-4 w-4 text-amber-500" />
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                <p className="mt-1 font-display text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-xl">
                   {totalWantMore}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
                   Veulent la suite
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-center dark:border-white/10 dark:bg-white/5">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-2 py-2.5 text-center dark:border-white/10 dark:bg-white/5 sm:px-4 sm:py-3">
                 <Heart className="mx-auto h-4 w-4 text-pink-500" />
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                <p className="mt-1 font-display text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-xl">
                   {totalFavorites}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
                   Coups de cœur
                 </p>
               </div>

@@ -12,17 +12,20 @@ function getServerSupabase() {
   );
 }
 
+// Quand Supabase est configuré, on lit UNIQUEMENT la base réelle :
+// jamais de retour automatique sur SEED_PROJECTS si la base est vide.
 export async function getAllApprovedProjects(): Promise<Project[]> {
   const supabase = getServerSupabase();
   if (supabase) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("projects")
       .select("*")
       .eq("status", "approved")
       .order("created_at", { ascending: false });
-    if (data && data.length > 0) {
-      return data as Project[];
+    if (error) {
+      return [];
     }
+    return (data as Project[]) || [];
   }
   return SEED_PROJECTS.filter((p) => p.status === "approved");
 }
@@ -32,24 +35,27 @@ export async function getProjectBySlug(
 ): Promise<{ project: Project; comments: CommentItem[] } | null> {
   const supabase = getServerSupabase();
   if (supabase) {
-    const { data: project } = await supabase
+    const { data: project, error } = await supabase
       .from("projects")
       .select("*")
       .eq("slug", slug)
       .eq("status", "approved")
       .maybeSingle();
 
-    if (project) {
-      const { data: comments } = await supabase
-        .from("comments")
-        .select("*")
-        .eq("project_id", project.id)
-        .order("created_at", { ascending: false });
-      return {
-        project: project as Project,
-        comments: (comments as CommentItem[]) || [],
-      };
+    if (error || !project) {
+      return null;
     }
+
+    const { data: comments } = await supabase
+      .from("comments")
+      .select("*")
+      .eq("project_id", project.id)
+      .order("created_at", { ascending: false });
+
+    return {
+      project: project as Project,
+      comments: (comments as CommentItem[]) || [],
+    };
   }
 
   const local = SEED_PROJECTS.find(
@@ -68,16 +74,33 @@ export async function getCreatorBySlug(
   const all = await getAllApprovedProjects();
   const creatorProjects = all.filter((p) => p.creator_slug === slug);
 
+  if (isSupabaseConfigured()) {
+    if (creatorProjects.length === 0) return null;
+    const knownBio =
+      slug === "stralyko"
+        ? SEED_CREATORS.stralyko.bio
+        : "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.";
+    return {
+      profile: {
+        slug,
+        name: creatorProjects[0].creator_name,
+        bio: knownBio,
+      },
+      projects: creatorProjects,
+    };
+  }
+
   if (creatorProjects.length === 0 && !SEED_CREATORS[slug]) {
     return null;
   }
 
   const known = SEED_CREATORS[slug];
-  const profile: CreatorProfile = known || {
-    slug,
-    name: creatorProjects[0]?.creator_name || slug,
-    bio: "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.",
+  return {
+    profile: known || {
+      slug,
+      name: creatorProjects[0]?.creator_name || slug,
+      bio: "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.",
+    },
+    projects: creatorProjects,
   };
-
-  return { profile, projects: creatorProjects };
 }

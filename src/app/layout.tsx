@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+
 export const metadata: Metadata = {
   title: "L'Atelier IA — L'idée est humaine. L'IA lui donne vie.",
   description:
     "Vitrine 100 % transparente de jeux vidéo, livres, images, musiques, applications, vidéos, créations 3D et jeux de société conçus avec l'IA. Découvre les idées et donne un vrai retour humain aux créateurs.",
-  metadataBase: new URL("https://latelieria.app"),
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   openGraph: {
     title: "L'Atelier IA — L'idée est humaine. L'IA lui donne vie.",
     description:

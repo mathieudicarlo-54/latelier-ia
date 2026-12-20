@@ -1,20 +1,62 @@
 -- ============================================================================
--- L'Atelier IA V2 (latelieria.app) — Schema Supabase complet
+-- L'Atelier IA V2.1 — Schema Supabase complet & securise
 -- A copier-coller tel quel dans : Supabase > SQL Editor > New query > Run
 -- ============================================================================
--- IMPORTANT : Remplace 'ton-email@exemple.com' ci-dessous par TON adresse email
--- (la meme que dans NEXT_PUBLIC_ADMIN_EMAIL sur Vercel) avant de cliquer sur Run.
+-- Les droits administrateur sont geres dans public.profiles (role = 'admin'),
+-- jamais dans une variable publique cote navigateur.
+-- Apres avoir cree ton compte sur le site, passe-le en admin avec :
+--   update public.profiles set role = 'admin'
+--   where id = (select id from auth.users where email = 'TON_EMAIL_ICI');
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
 
--- 1. Fonction qui reconnait l'administrateur (toi) cote base de donnees
+-- 1. Table des profils & roles (creator | admin)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null default 'Créateur',
+  role text not null default 'creator' check (role in ('creator', 'admin')),
+  created_at timestamptz not null default now()
+);
+
+-- Creation automatique du profil 'creator' lors de chaque inscription
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, display_name, role)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), split_part(new.email, '@', 1), 'Créateur'),
+    'creator'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
+
+-- Fonction securisee qui verifie si l'utilisateur connecte est admin
 create or replace function public.is_admin()
 returns boolean
 language sql
 stable
+security definer
+set search_path = public
 as $$
-  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('ton-email@exemple.com');
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid()
+      and role = 'admin'
+  );
 $$;
 
 -- 2. Table des creations (8 categories, slug SEO, profil createur, carte transparence JSONB, 5 criteres + want_more)
@@ -43,7 +85,7 @@ create table if not exists public.projects (
   cover_url text,
   cover_variant text,
   audio_url text,
-  project_url text,
+  project_url text not null default '',
   featured boolean not null default false,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   votes_originality integer not null default 0 check (votes_originality >= 0),
@@ -93,11 +135,11 @@ create trigger trg_enforce_daily_project_limit
   for each row
   execute function public.enforce_daily_project_limit();
 
--- 4. Table anti-faux-votes (contrainte unique par projet + voter_id + critere)
+-- 4. Table anti-double vote (verrouillee par RLS : ecriture uniquement via RPC serveur)
 create table if not exists public.project_votes (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
-  voter_id text not null check (char_length(trim(voter_id)) between 4 and 120),
+  voter_id text not null check (char_length(trim(voter_id)) between 4 and 180),
   vote_type text not null check (vote_type in (
     'originality', 'execution', 'favorite', 'potential', 'technical', 'want_more'
   )),
@@ -107,7 +149,7 @@ create table if not exists public.project_votes (
 
 create index if not exists idx_project_votes_project on public.project_votes (project_id);
 
--- 5. RPC securisee pour voter / retirer son vote sur un critere ou "Je veux voir la suite"
+-- 5. RPC securisee appelee par /api/vote (bloque les doubles votes de maniere atomique)
 create or replace function public.cast_project_vote(
   p_project_id uuid,
   p_voter_id text,
@@ -119,9 +161,8 @@ security definer
 set search_path = public
 as $$
 declare
-  existing_id uuid;
-  delta integer;
-  result jsonb;
+  inserted_id uuid;
+  counts_json jsonb;
 begin
   if p_vote_type not in ('originality', 'execution', 'favorite', 'potential', 'technical', 'want_more') then
     raise exception 'Type de vote invalide';
@@ -133,29 +174,34 @@ begin
     raise exception 'Projet introuvable ou non publie';
   end if;
 
-  select id into existing_id
-  from public.project_votes
-  where project_id = p_project_id
-    and voter_id = p_voter_id
-    and vote_type = p_vote_type;
+  insert into public.project_votes (project_id, voter_id, vote_type)
+  values (p_project_id, p_voter_id, p_vote_type)
+  on conflict (project_id, voter_id, vote_type) do nothing
+  returning id into inserted_id;
 
-  if existing_id is not null then
-    delete from public.project_votes where id = existing_id;
-    delta := -1;
-  else
-    insert into public.project_votes (project_id, voter_id, vote_type)
-    values (p_project_id, p_voter_id, p_vote_type);
-    delta := 1;
+  if inserted_id is null then
+    select jsonb_build_object(
+      'votes_originality', votes_originality,
+      'votes_execution', votes_execution,
+      'votes_favorite', votes_favorite,
+      'votes_potential', votes_potential,
+      'votes_technical', votes_technical,
+      'want_more_count', want_more_count
+    ) into counts_json
+    from public.projects
+    where id = p_project_id;
+
+    return jsonb_build_object('alreadyVoted', true, 'counts', counts_json);
   end if;
 
   update public.projects
   set
-    votes_originality = case when p_vote_type = 'originality' then greatest(0, votes_originality + delta) else votes_originality end,
-    votes_execution   = case when p_vote_type = 'execution'   then greatest(0, votes_execution + delta)   else votes_execution end,
-    votes_favorite    = case when p_vote_type = 'favorite'    then greatest(0, votes_favorite + delta)    else votes_favorite end,
-    votes_potential   = case when p_vote_type = 'potential'   then greatest(0, votes_potential + delta)   else votes_potential end,
-    votes_technical   = case when p_vote_type = 'technical'   then greatest(0, votes_technical + delta)   else votes_technical end,
-    want_more_count   = case when p_vote_type = 'want_more'   then greatest(0, want_more_count + delta)   else want_more_count end
+    votes_originality = case when p_vote_type = 'originality' then votes_originality + 1 else votes_originality end,
+    votes_execution   = case when p_vote_type = 'execution'   then votes_execution + 1   else votes_execution end,
+    votes_favorite    = case when p_vote_type = 'favorite'    then votes_favorite + 1    else votes_favorite end,
+    votes_potential   = case when p_vote_type = 'potential'   then votes_potential + 1   else votes_potential end,
+    votes_technical   = case when p_vote_type = 'technical'   then votes_technical + 1   else votes_technical end,
+    want_more_count   = case when p_vote_type = 'want_more'   then want_more_count + 1   else want_more_count end
   where id = p_project_id
   returning jsonb_build_object(
     'votes_originality', votes_originality,
@@ -164,13 +210,14 @@ begin
     'votes_potential', votes_potential,
     'votes_technical', votes_technical,
     'want_more_count', want_more_count
-  ) into result;
+  ) into counts_json;
 
-  return result;
+  return jsonb_build_object('alreadyVoted', false, 'counts', counts_json);
 end;
 $$;
 
-grant execute on function public.cast_project_vote(uuid, text, text) to anon, authenticated;
+revoke all on function public.cast_project_vote(uuid, text, text) from public;
+grant execute on function public.cast_project_vote(uuid, text, text) to service_role;
 
 -- 6. Table des commentaires (mode invite + createurs)
 create table if not exists public.comments (
@@ -196,10 +243,26 @@ create table if not exists public.reports (
 create index if not exists idx_reports_status_created on public.reports (status, created_at desc);
 
 -- 8. Securite Row Level Security (RLS)
+alter table public.profiles enable row level security;
 alter table public.projects enable row level security;
 alter table public.project_votes enable row level security;
 alter table public.comments enable row level security;
 alter table public.reports enable row level security;
+
+-- Profiles policies : chacun lit son propre profil, impossible de s'auto-promouvoir admin
+drop policy if exists "profiles_select_self_or_admin" on public.profiles;
+create policy "profiles_select_self_or_admin"
+  on public.profiles for select to authenticated
+  using (auth.uid() = id or public.is_admin());
+
+drop policy if exists "profiles_update_self_no_role_change" on public.profiles;
+create policy "profiles_update_self_no_role_change"
+  on public.profiles for update to authenticated
+  using (auth.uid() = id)
+  with check (
+    auth.uid() = id
+    and role = (select p.role from public.profiles p where p.id = auth.uid())
+  );
 
 -- Projects policies
 drop policy if exists "projects_select_public_or_owner_or_admin" on public.projects;
@@ -225,6 +288,8 @@ drop policy if exists "projects_delete_admin_only" on public.projects;
 create policy "projects_delete_admin_only"
   on public.projects for delete to authenticated
   using (public.is_admin());
+
+-- Project votes : aucune politique publique (acces exclusif via service_role / /api/vote)
 
 -- Comments policies
 drop policy if exists "comments_select_approved" on public.comments;
@@ -293,7 +358,7 @@ create policy "media_admin_delete"
   on storage.objects for delete to authenticated
   using (bucket_id = 'media' and public.is_admin());
 
--- 10. (Optionnel) Pre-remplir L'Atelier IA avec tes 4 vraies creations (tous compteurs honnetement a 0)
+-- 10. (Optionnel) Pre-remplir avec les 4 creations STRALYKO (compteurs honnetement a 0)
 insert into public.projects (
   id, slug, title, category, pitch, description, ai_tools,
   creator_name, creator_slug, identity,
@@ -307,13 +372,13 @@ insert into public.projects (
   'Un monde ouvert en 3D entre désert, ville et fête foraine complète avec un petit train sur rails et 4 gares jouables.',
   'Créé en duo père-fils avec l''aide de l''IA : explore un grand territoire en voiture ou à pied, récupère de la ferraille, découvre la fête foraine illuminée (Grande Roue, Bateau Pirate, chapiteau de cirque, mini-jeux à tickets) et monte à bord du petit train qui fait toute la boucle sur 4 gares.',
   array['Grok', 'Three.js', 'WebGL', 'HTML5'],
-  'STRALYKO (Mathieu & Victor)',
+  'STRALYKO',
   'stralyko',
-  '{"concept":"Imaginé par un père et son fils","production":"Générée avec l''IA (pilotage humain)","graphics":"Générés avec l''IA (Three.js / WebGL)","art_direction":"Humaine","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
+  '{"concept":"Imaginé par un duo père-fils","production":"Générée avec l''IA (pilotage humain)","graphics":"Générés avec l''IA (Three.js / WebGL)","art_direction":"Humaine","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
   '/demos/ferraille-train.png',
   'ferraille',
   null,
-  'https://latelieria.app/creation/projet-ferraille',
+  '',
   true,
   'approved'
 ),
@@ -323,15 +388,15 @@ insert into public.projects (
   'Création musicale IA (3 min)',
   'musiques',
   'Un morceau original de 3 minutes généré par IA, directement écoutable en un clic pour recueillir vos avis.',
-  'Premier morceau publié sur L''Atelier IA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l''ambiance complète, puis dis-moi en commentaire ce que t''évoquent le rythme et la mélodie.',
+  'Premier morceau publié sur L''Atelier IA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l''ambiance complète, puis partage en commentaire ce que t''évoquent le rythme et la mélodie.',
   array['IA Audio', 'Mastering IA'],
-  'STRALYKO (Mathieu)',
+  'STRALYKO',
   'stralyko',
   '{"concept":"Direction & intention humaines","production":"Générée avec l''IA","graphics":"Visuel généré par code","art_direction":"Humaine","testing":"Écoute & sélection humaines","pricing":"Gratuit"}'::jsonb,
   null,
-  'music-mathieu',
-  '/demos/morceau-mathieu.mp3',
-  'https://latelieria.app/creation/creation-musicale-ia',
+  'music-stralyko',
+  '/demos/morceau-stralyko.mp3',
+  '',
   true,
   'approved'
 ),
@@ -340,16 +405,16 @@ insert into public.projects (
   'lumo-les-ames-egarees',
   'Lumo — Les Âmes égarées',
   'jeux-video',
-  'Un jeu d''aventure tout doux façon pâte à modeler, imaginé avec Victor (7 ans) : héros, pouvoirs et créatures validés par lui.',
-  'Né des idées d''un enfant de 7 ans et concrétisé grâce à l''IA : chaque personnage, attaque et décor suit une direction artistique « jouet en argile » colorée et bienveillante, jouable à la manette en famille.',
+  'Un jeu d''aventure tout doux façon pâte à modeler, imaginé en duo père-fils : héros, pouvoirs et créatures fantastiques.',
+  'Né d''une imagination débordante et concrétisé grâce à l''IA : chaque personnage, attaque et décor suit une direction artistique « jouet en argile » colorée et bienveillante, jouable à la manette en famille.',
   array['Grok', 'Génération 2D/3D IA', 'WebGL'],
-  'STRALYKO (Mathieu & Victor)',
+  'STRALYKO',
   'stralyko',
-  '{"concept":"Imaginé par Victor (7 ans) & Mathieu","production":"Générée avec l''IA","graphics":"Générés avec l''IA (style pâte à modeler)","art_direction":"Humaine (validée par Victor)","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
+  '{"concept":"Imaginé en duo père-fils (STRALYKO)","production":"Générée avec l''IA","graphics":"Générés avec l''IA (style pâte à modeler)","art_direction":"Humaine","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
   null,
   'lumo',
   null,
-  'https://latelieria.app/creation/lumo-les-ames-egarees',
+  '',
   true,
   'approved'
 ),
@@ -361,13 +426,13 @@ insert into public.projects (
   'Un bac à sable 3D nerveux où l''on construit, explore et déclenche des réactions en chaîne explosives en toute liberté.',
   'Un terrain de jeu 3D pensé pour le plaisir immédiat à la manette : physique fun, destructions spectaculaires et sessions rapides entre amis ou en famille.',
   array['Grok', 'Three.js', 'Physique 3D'],
-  'STRALYKO (Mathieu)',
+  'STRALYKO',
   'stralyko',
   '{"concept":"Humain (STRALYKO)","production":"Générée avec l''IA","graphics":"Générés avec l''IA (3D WebGL)","art_direction":"Humaine","testing":"Humains","pricing":"Gratuit"}'::jsonb,
   null,
   'boumville',
   null,
-  'https://latelieria.app/creation/boum-ville-3d',
+  '',
   false,
   'approved'
 )

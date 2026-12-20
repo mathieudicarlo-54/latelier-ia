@@ -6,6 +6,7 @@ import {
   Info,
   LogIn,
   LogOut,
+  Menu,
   Moon,
   PlusCircle,
   Search,
@@ -28,19 +29,9 @@ import {
   type SortMode,
   type VoteType,
 } from "@/lib/types";
-import {
-  ADMIN_EMAIL,
-  getSupabaseClient,
-  isSupabaseConfigured,
-} from "@/lib/supabase";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { SEED_COMMENTS, SEED_PROJECTS, SEED_REPORTS } from "@/lib/seedData";
-import {
-  getOrCreateVoterId,
-  loadVotedKeys,
-  makeVoteKey,
-  saveVotedKeys,
-  voteTypeToField,
-} from "@/lib/votes";
+import { loadVotedKeys, makeVoteKey, saveVotedKeys } from "@/lib/votes";
 import AuroraCanvas from "./AuroraCanvas";
 import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
@@ -57,20 +48,36 @@ export default function AtelierApp() {
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeTab, setActiveTab] = useState<ActiveTab>("explore");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | "all">("all");
   const [sortMode, setSortMode] = useState<SortMode>("recent");
   const [searchQuery, setSearchQuery] = useState("");
   const [showDemoBanner, setShowDemoBanner] = useState(true);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const [projects, setProjects] = useState<Project[]>(SEED_PROJECTS);
-  const [comments, setComments] = useState<CommentItem[]>(SEED_COMMENTS);
-  const [reports, setReports] = useState<ReportItem[]>(SEED_REPORTS);
+  // Jamais de retour automatique sur SEED_PROJECTS quand Supabase est configuré !
+  const [projects, setProjects] = useState<Project[]>(
+    demoMode ? SEED_PROJECTS : []
+  );
+  const [comments, setComments] = useState<CommentItem[]>(
+    demoMode ? SEED_COMMENTS : []
+  );
+  const [reports, setReports] = useState<ReportItem[]>(
+    demoMode ? SEED_REPORTS : []
+  );
   const [votedKeys, setVotedKeys] = useState<string[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(!demoMode);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3500);
+  };
 
   useEffect(() => {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -89,24 +96,31 @@ export default function AtelierApp() {
     });
   };
 
+  // Chargement réel depuis Supabase + rôle admin via table public.profiles
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const mapUser = (
+    const resolveUserWithProfile = async (
       u: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null
-    ): AppUser | null => {
-      if (!u || !u.email) return null;
-      const email = u.email.toLowerCase();
-      const metaName =
+    ): Promise<AppUser | null> => {
+      if (!u) return null;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, display_name")
+        .eq("id", u.id)
+        .maybeSingle();
+
+      const fallbackName =
         typeof u.user_metadata?.display_name === "string"
           ? u.user_metadata.display_name
-          : email.split("@")[0];
+          : u.email?.split("@")[0] || "Créateur";
+
       return {
         id: u.id,
-        email,
-        name: metaName,
-        isAdmin: Boolean(ADMIN_EMAIL && email === ADMIN_EMAIL),
+        email: u.email || "",
+        name: profile?.display_name || fallbackName,
+        isAdmin: profile?.role === "admin",
       };
     };
 
@@ -124,35 +138,37 @@ export default function AtelierApp() {
             .order("created_at", { ascending: false }),
         ]);
 
-        if (projData && projData.length > 0) {
-          setProjects(projData as Project[]);
-        }
-        if (commData) {
-          setComments(commData as CommentItem[]);
-        }
+        // Toujours refléter exactement l'état de Supabase, même si vide []
+        setProjects((projData as Project[]) || []);
+        setComments((commData as CommentItem[]) || []);
+
         if (isAdminUser) {
           const { data: repData } = await supabase
             .from("reports")
             .select("*")
             .order("created_at", { ascending: false });
-          if (repData) setReports(repData as ReportItem[]);
+          setReports((repData as ReportItem[]) || []);
+        } else {
+          setReports([]);
         }
       } finally {
         setLoadingData(false);
       }
     };
 
-    supabase.auth.getUser().then(({ data }) => {
-      const mapped = mapUser(data.user);
+    supabase.auth.getUser().then(async ({ data }) => {
+      const mapped = await resolveUserWithProfile(data.user);
       setUser(mapped);
-      fetchAll(Boolean(mapped?.isAdmin));
+      await fetchAll(Boolean(mapped?.isAdmin));
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const mapped = mapUser(session?.user ?? null);
-      setUser(mapped);
-      fetchAll(Boolean(mapped?.isAdmin));
-    });
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        const mapped = await resolveUserWithProfile(session?.user ?? null);
+        setUser(mapped);
+        await fetchAll(Boolean(mapped?.isAdmin));
+      }
+    );
 
     return () => {
       sub.subscription.unsubscribe();
@@ -233,41 +249,57 @@ export default function AtelierApp() {
     [projects, selectedProjectId]
   );
 
-  // Multi-criteria + "Je veux voir la suite" vote handler
+  // Vote protégé côté serveur via POST /api/vote (cookie HttpOnly + hash IP/UA ou Bearer token)
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
-    const already = votedKeys.includes(key);
-    const delta = already ? -1 : 1;
-    const field = voteTypeToField(voteType);
 
-    const nextKeys = already
-      ? votedKeys.filter((k) => k !== key)
-      : [...votedKeys, key];
-    setVotedKeys(nextKeys);
-    saveVotedKeys(nextKeys);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
+      }
 
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === projectId
-          ? { ...p, [field]: Math.max(0, (p[field] || 0) + delta) }
-          : p
-      )
-    );
-
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const voterId = getOrCreateVoterId();
-      const { data } = await supabase.rpc("cast_project_vote", {
-        p_project_id: projectId,
-        p_voter_id: voterId,
-        p_vote_type: voteType,
+      const res = await fetch("/api/vote", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ projectId, voteType }),
       });
-      if (data && typeof data === "object") {
-        const counts = data as Partial<Project>;
+
+      const payload = (await res.json()) as {
+        alreadyVoted?: boolean;
+        counts?: Partial<Project> | null;
+        message?: string;
+      };
+
+      if (payload.counts) {
         setProjects((prev) =>
-          prev.map((p) => (p.id === projectId ? { ...p, ...counts } : p))
+          prev.map((p) =>
+            p.id === projectId ? { ...p, ...payload.counts } : p
+          )
         );
       }
+
+      if (!votedKeys.includes(key)) {
+        const nextKeys = [...votedKeys, key];
+        setVotedKeys(nextKeys);
+        saveVotedKeys(nextKeys);
+      }
+
+      if (res.status === 409 || payload.alreadyVoted) {
+        showToast(
+          payload.message || "Tu as déjà voté sur ce critère pour cette création."
+        );
+      } else {
+        showToast("Vote enregistré, merci pour ton retour !");
+      }
+    } catch {
+      showToast("Impossible d'enregistrer le vote pour le moment.");
     }
   };
 
@@ -393,7 +425,7 @@ export default function AtelierApp() {
           identity: payload.identity,
           cover_url: coverUrl,
           audio_url: audioUrl,
-          project_url: payload.project_url || null,
+          project_url: payload.project_url || "",
           featured: false,
           status: "pending",
         })
@@ -425,7 +457,7 @@ export default function AtelierApp() {
       cover_url: coverUrl,
       cover_variant: null,
       audio_url: audioUrl,
-      project_url: payload.project_url || null,
+      project_url: payload.project_url || "",
       featured: false,
       status: "pending",
       votes_originality: 0,
@@ -490,8 +522,8 @@ export default function AtelierApp() {
   const handleDemoLogin = (asAdmin: boolean, name?: string) => {
     setUser({
       id: asAdmin ? "demo-admin" : "demo-creator",
-      email: asAdmin ? "admin@latelieria.app" : "createur@latelieria.app",
-      name: name || (asAdmin ? "STRALYKO (Admin)" : "STRALYKO"),
+      email: "",
+      name: name || (asAdmin ? "Admin (démo)" : "STRALYKO"),
       isAdmin: asAdmin,
     });
     if (asAdmin) setActiveTab("admin");
@@ -503,52 +535,60 @@ export default function AtelierApp() {
       await supabase.auth.signOut();
     }
     setUser(null);
+    setMobileMenuOpen(false);
     if (activeTab === "admin") setActiveTab("explore");
+  };
+
+  const selectTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
   };
 
   const adminBadgeCount = pendingCount + openReportsCount;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
-      {/* Sticky Glass Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
+      {/* Sticky Glass Header — 100% responsive mobile (375px) + desktop */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/85">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          {/* Brand */}
           <button
             type="button"
-            onClick={() => setActiveTab("explore")}
-            className="flex items-center gap-2.5 text-left"
+            onClick={() => selectTab("explore")}
+            className="flex min-w-0 items-center gap-2.5 text-left"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-md">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-md">
               <Sparkles className="h-5 w-5" />
             </span>
-            <div>
-              <span className="block font-display text-base font-bold leading-none tracking-tight text-slate-900 dark:text-white sm:text-lg">
+            <div className="min-w-0">
+              <span className="block truncate font-display text-base font-bold leading-none tracking-tight text-slate-900 dark:text-white sm:text-lg">
                 L&apos;Atelier IA
               </span>
               <span className="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">
-                latelieria.app
+                Vitrine 100 % IA
               </span>
             </div>
           </button>
 
-          <nav className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/5">
+          {/* Desktop Center Nav (md+) */}
+          <nav className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/5 md:flex">
             <button
               type="button"
-              onClick={() => setActiveTab("explore")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+              onClick={() => selectTab("explore")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
                 activeTab === "explore"
                   ? "bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
               }`}
             >
               <Compass className="h-4 w-4" />
-              <span>Explorer</span>
+              <span>Galerie</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setActiveTab("submit")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+              onClick={() => selectTab("submit")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
                 activeTab === "submit"
                   ? "bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
@@ -561,8 +601,8 @@ export default function AtelierApp() {
             {user?.isAdmin && (
               <button
                 type="button"
-                onClick={() => setActiveTab("admin")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                onClick={() => selectTab("admin")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
                   activeTab === "admin"
                     ? "bg-violet-600 text-white shadow-sm"
                     : "text-violet-600 hover:bg-violet-500/10 dark:text-violet-300"
@@ -579,7 +619,8 @@ export default function AtelierApp() {
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          {/* Right Controls */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={toggleTheme}
@@ -593,53 +634,162 @@ export default function AtelierApp() {
               )}
             </button>
 
-            {user ? (
-              <div className="flex items-center gap-2">
-                <span className="hidden max-w-[120px] truncate text-xs font-semibold text-slate-700 dark:text-slate-200 md:inline">
-                  {user.name}
-                </span>
+            {/* Desktop Account Button */}
+            <div className="hidden items-center gap-2 md:flex">
+              {user ? (
+                <>
+                  <span className="max-w-[120px] truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {user.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    title="Se déconnecter"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sortir</span>
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  onClick={handleSignOut}
-                  title="Se déconnecter"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Sortir</span>
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Compte</span>
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Compte</span>
-              </button>
-            )}
+              )}
+            </div>
+
+            {/* Mobile Hamburger Button (< md) */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileMenuOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 md:hidden"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Drawer Menu (< md) */}
+        {mobileMenuOpen && (
+          <div className="border-t border-slate-200/80 bg-white px-4 py-3 dark:border-white/10 dark:bg-[#0b0f21] md:hidden">
+            <div className="flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => selectTab("explore")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  activeTab === "explore"
+                    ? "bg-violet-600/15 text-violet-600 dark:text-violet-300"
+                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                }`}
+              >
+                <Compass className="h-4 w-4" />
+                <span>Galerie</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => selectTab("submit")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  activeTab === "submit"
+                    ? "bg-violet-600/15 text-violet-600 dark:text-violet-300"
+                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                }`}
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>Proposer une création</span>
+              </button>
+
+              {user?.isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => selectTab("admin")}
+                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                    activeTab === "admin"
+                      ? "bg-violet-600 text-white"
+                      : "text-violet-600 hover:bg-violet-500/10 dark:text-violet-300"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Espace Admin</span>
+                  </span>
+                  {adminBadgeCount > 0 && (
+                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-950">
+                      {adminBadgeCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <div className="mt-1.5 border-t border-slate-200/80 pt-2 dark:border-white/10">
+                {user ? (
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <span className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Connecté : {user.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-200"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Déconnexion</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setAuthModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white dark:bg-white dark:text-slate-950"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Connexion / Créer un compte</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Subtle Demo Mode Banner */}
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-violet-500/30 bg-slate-900/95 px-4 py-3 text-center text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Subtle Demo Mode Banner (only when Supabase is NOT configured) */}
       {demoMode && showDemoBanner && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <p className="flex items-center gap-2">
-              <Info className="h-4 w-4 shrink-0" />
+            <p className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <strong>Mode démo locale actif</strong> — Les évaluations,
-                commentaires, signalements et la modération Admin fonctionnent
-                en local. Connecte Supabase (voir{" "}
-                <code>GUIDE-MISE-EN-LIGNE.md</code>) pour enregistrer en ligne.
+                <strong>Mode démo locale</strong> — Supabase n&apos;est pas
+                encore branché : les créations de démonstration sont affichées
+                localement.
               </span>
             </p>
             <button
               type="button"
               onClick={() => setShowDemoBanner(false)}
               aria-label="Fermer l'information"
-              className="rounded-full p-1 opacity-70 hover:opacity-100"
+              className="shrink-0 rounded-full p-1 opacity-70 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -652,20 +802,22 @@ export default function AtelierApp() {
         <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-white/10">
           <AuroraCanvas theme={theme} />
 
-          <div className="relative mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 sm:py-20">
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-300/70 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Transparence 100 % IA assumée · 8 catégories créatives
+          <div className="relative mx-auto max-w-7xl px-4 py-12 text-center sm:px-6 sm:py-20">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-300/70 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+              <span className="truncate">
+                Transparence 100 % IA · 8 catégories
+              </span>
             </div>
 
-            <h1 className="mx-auto mt-5 max-w-4xl font-display text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-6xl">
+            <h1 className="mx-auto mt-5 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-6xl">
               L&apos;idée est humaine.{" "}
               <span className="bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 bg-clip-text text-transparent">
                 L&apos;IA lui donne vie.
               </span>
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
               Découvre des jeux vidéo, livres, images, musiques, applications,
               vidéos, créations 3D et jeux de société conçus avec l&apos;IA — en
               toute transparence — et donne de vrais retours humains aux
@@ -675,15 +827,15 @@ export default function AtelierApp() {
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => setActiveTab("submit")}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
+                onClick={() => selectTab("submit")}
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
               >
                 <PlusCircle className="h-4 w-4" />
                 Proposer ma création
               </button>
               <a
                 href="#galerie"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-6 py-3 text-sm font-semibold text-slate-800 backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
               >
                 Explorer la galerie ({approvedProjects.length})
               </a>
@@ -701,20 +853,17 @@ export default function AtelierApp() {
               !searchQuery.trim() &&
               weeklySelection.length > 0 && (
                 <section className="mb-12">
-                  <div className="mb-4 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400/20 text-amber-500">
-                        <Star className="h-4 w-4 fill-current" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                          Sélection de la semaine
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Les créations mises en avant pour inspirer la
-                          communauté
-                        </p>
-                      </div>
+                  <div className="mb-4 flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-500">
+                      <Star className="h-4 w-4 fill-current" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                        Sélection de la semaine
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Les créations mises en avant pour inspirer la communauté
+                      </p>
                     </div>
                   </div>
 
@@ -735,12 +884,12 @@ export default function AtelierApp() {
 
             {/* Filter & Search Bar */}
             <div className="mb-8 space-y-4">
-              {/* 8 Category Pills with Counts */}
+              {/* 8 Category Pills */}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("all")}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
                     selectedCategory === "all"
                       ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-950"
                       : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
@@ -765,7 +914,7 @@ export default function AtelierApp() {
                             }
                           : undefined
                       }
-                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:py-2 sm:text-sm ${
                         active
                           ? "text-white shadow-md"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
@@ -773,7 +922,7 @@ export default function AtelierApp() {
                     >
                       {!active && (
                         <span
-                          className="h-2 w-2 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-full"
                           style={{ backgroundColor: cat.color }}
                         />
                       )}
@@ -786,18 +935,18 @@ export default function AtelierApp() {
 
               {/* Search + Sort */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative flex-1 sm:max-w-sm">
+                <div className="relative w-full sm:max-w-sm">
                   <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Rechercher une création, un créateur, un outil..."
+                    placeholder="Rechercher une création, un créateur..."
                     className="w-full rounded-full border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
                 </div>
 
-                <div className="inline-flex flex-wrap rounded-full border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5">
+                <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5 sm:rounded-full">
                   {(
                     [
                       { id: "recent", label: "Nouveautés" },
@@ -834,16 +983,19 @@ export default function AtelierApp() {
                 ))}
               </div>
             ) : visibleProjects.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 p-12 text-center dark:border-white/15">
+              <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center dark:border-white/15 sm:p-12">
                 <p className="font-display text-lg font-bold text-slate-800 dark:text-white">
-                  Aucune création dans cette catégorie pour le moment
+                  {approvedProjects.length === 0
+                    ? "Aucune création publiée pour le moment — proposez la première !"
+                    : "Aucune création dans cette catégorie pour le moment"}
                 </p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Sois le premier créateur à inaugurer cet espace !
+                  Partage ton idée avec la communauté et reçois de vrais retours
+                  humains.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("submit")}
+                  onClick={() => selectTab("submit")}
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-violet-500"
                 >
                   <PlusCircle className="h-4 w-4" />
@@ -892,8 +1044,8 @@ export default function AtelierApp() {
             L&apos;Atelier IA — L&apos;idée est humaine. L&apos;IA lui donne vie.
           </p>
           <p className="mt-1">
-            latelieria.app · Vitrine 100 % transparente dédiée aux créateurs et
-            aux vrais retours humains.
+            Vitrine 100 % transparente dédiée aux créateurs et aux vrais retours
+            humains.
           </p>
         </div>
       </footer>

@@ -19,11 +19,9 @@ import {
 } from "@/lib/types";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
-  getOrCreateVoterId,
   loadVotedKeys,
   makeVoteKey,
   saveVotedKeys,
-  voteTypeToField,
 } from "@/lib/votes";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
@@ -55,6 +53,7 @@ export default function CreationDetailClient({
   const [project, setProject] = useState<Project>(initialProject);
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
   const [votedKeys, setVotedKeys] = useState<string[]>([]);
+  const [voteNotice, setVoteNotice] = useState<string | null>(null);
   const [authorName, setAuthorName] = useState("");
   const [content, setContent] = useState("");
   const [honeypot, setHoneypot] = useState("");
@@ -70,32 +69,49 @@ export default function CreationDetailClient({
 
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
-    const already = votedKeys.includes(key);
-    const delta = already ? -1 : 1;
-    const field = voteTypeToField(voteType);
+    setVoteNotice(null);
 
-    const nextKeys = already
-      ? votedKeys.filter((k) => k !== key)
-      : [...votedKeys, key];
-    setVotedKeys(nextKeys);
-    saveVotedKeys(nextKeys);
-
-    setProject((prev) => ({
-      ...prev,
-      [field]: Math.max(0, (prev[field] || 0) + delta),
-    }));
-
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const voterId = getOrCreateVoterId();
-      const { data } = await supabase.rpc("cast_project_vote", {
-        p_project_id: projectId,
-        p_voter_id: voterId,
-        p_vote_type: voteType,
-      });
-      if (data && typeof data === "object") {
-        setProject((prev) => ({ ...prev, ...(data as Partial<Project>) }));
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
       }
+
+      const res = await fetch("/api/vote", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ projectId, voteType }),
+      });
+
+      const payload = (await res.json()) as {
+        alreadyVoted?: boolean;
+        counts?: Partial<Project> | null;
+        message?: string;
+      };
+
+      if (payload.counts) {
+        setProject((prev) => ({ ...prev, ...payload.counts }));
+      }
+
+      if (!votedKeys.includes(key)) {
+        const nextKeys = [...votedKeys, key];
+        setVotedKeys(nextKeys);
+        saveVotedKeys(nextKeys);
+      }
+
+      if (res.status === 409 || payload.alreadyVoted) {
+        setVoteNotice(
+          payload.message || "Tu as déjà voté sur ce critère pour cette création."
+        );
+      }
+    } catch {
+      setVoteNotice("Impossible d'enregistrer le vote pour le moment.");
     }
   };
 
@@ -168,27 +184,27 @@ export default function CreationDetailClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
+            className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="truncate">Retour à L&apos;Atelier IA</span>
           </Link>
 
           <Link
             href={`/createur/${project.creator_slug || "stralyko"}`}
-            className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300"
+            className="shrink-0 text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300"
           >
-            Profil de {project.creator_name}
+            Profil {project.creator_name}
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900/80">
           <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
             <ProjectCover
@@ -198,7 +214,7 @@ export default function CreationDetailClient({
               coverVariant={project.cover_variant}
             />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900 via-slate-900/35 to-transparent" />
-            <div className="absolute bottom-4 left-5 flex flex-wrap items-center gap-2">
+            <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-2">
               <span
                 style={{ backgroundColor: cat.color }}
                 className="rounded-full px-3 py-1 text-xs font-semibold text-white"
@@ -214,10 +230,10 @@ export default function CreationDetailClient({
             </div>
           </div>
 
-          <div className="space-y-6 p-5 sm:p-8">
+          <div className="space-y-6 p-4 sm:p-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-4xl">
+              <div className="min-w-0">
+                <h1 className="break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-4xl">
                   {project.title}
                 </h1>
                 <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -233,7 +249,7 @@ export default function CreationDetailClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {project.project_url && (
+                {project.project_url ? (
                   <a
                     href={project.project_url}
                     target="_blank"
@@ -244,6 +260,10 @@ export default function CreationDetailClient({
                     <span>Voir le projet final</span>
                     <ExternalLink className="h-4 w-4" />
                   </a>
+                ) : (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-medium text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+                    Lien bientôt disponible
+                  </span>
                 )}
                 <button
                   type="button"
@@ -260,7 +280,7 @@ export default function CreationDetailClient({
               <AudioPlayer src={project.audio_url} accentColor={cat.color} />
             )}
 
-            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
               <p className="text-base font-medium leading-relaxed text-slate-900 dark:text-slate-100">
                 {project.pitch}
               </p>
@@ -291,6 +311,12 @@ export default function CreationDetailClient({
               onCastVote={handleCastVote}
             />
 
+            {voteNotice && (
+              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                {voteNotice}
+              </p>
+            )}
+
             {/* Guest Comments */}
             <div className="border-t border-slate-200/80 pt-6 dark:border-white/10">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -317,7 +343,7 @@ export default function CreationDetailClient({
                     value={authorName}
                     onChange={(e) => setAuthorName(e.target.value)}
                     placeholder="Pseudo (optionnel — Invité)"
-                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
                   />
                   <div className="flex gap-2 sm:col-span-2">
                     <input
@@ -326,7 +352,7 @@ export default function CreationDetailClient({
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="Partage ton retour humain avec le créateur..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                      className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
                     />
                     <button
                       type="submit"

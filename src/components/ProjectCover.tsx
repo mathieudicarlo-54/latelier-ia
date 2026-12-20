@@ -36,8 +36,8 @@ export default function ProjectCover({
   const renderFallback = () => {
     if (coverVariant === "lumo") return <LumoSvg />;
     if (coverVariant === "boumville") return <BoumVilleSvg />;
-    if (coverVariant === "music-mathieu" || category === "musiques")
-      return <MusicMathieuSvg />;
+    if (coverVariant === "music-stralyko" || category === "musiques")
+      return <MusicStralykoSvg />;
     if (coverVariant === "book-example" || category === "livres")
       return <BookExampleSvg />;
     if (coverVariant === "image-example" || category === "images")
@@ -134,7 +134,7 @@ function BoumVilleSvg() {
   );
 }
 
-function MusicMathieuSvg() {
+function MusicStralykoSvg() {
   const bars = [28, 52, 86, 62, 118, 92, 138, 76, 128, 102, 148, 84, 116, 68, 96, 54, 72, 40];
   return (
     <svg viewBox="0 0 640 360" className="h-full w-full object-cover transition-transform duration-500 ease-smooth group-hover:scale-[1.04]" xmlns="http://www.w3.org/2000/svg">

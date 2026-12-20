@@ -7,7 +7,10 @@
   --font-space-grotesk: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
 }
 
-html {
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
   scroll-behavior: smooth;
 }
 

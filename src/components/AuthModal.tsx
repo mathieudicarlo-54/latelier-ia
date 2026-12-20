@@ -36,7 +36,7 @@ export default function AuthModal({
     setInfo(null);
 
     if (demoMode) {
-      onDemoLogin(false, displayName.trim() || email.split("@")[0] || "Créateur");
+      onDemoLogin(false, displayName.trim() || "Créateur");
       onClose();
       return;
     }
@@ -98,7 +98,7 @@ export default function AuthModal({
             {mode === "signin" ? "Connexion" : "Créer un compte"}
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Pas besoin de compte pour explorer, voter ou commenter. Le compte
+            Pas besoin de compte pour explorer, évaluer ou commenter. Le compte
             sert uniquement à proposer tes créations.
           </p>
         </div>
@@ -112,28 +112,28 @@ export default function AuthModal({
               Supabase n&apos;est pas encore connecté. Teste tout de suite en un
               clic :
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => {
-                  onDemoLogin(false, "Mathieu");
+                  onDemoLogin(false, "STRALYKO");
                   onClose();
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white"
               >
                 <User className="h-3.5 w-3.5" />
-                Tester Créateur
+                Aperçu Créateur (démo)
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  onDemoLogin(true, "Mathieu (Admin)");
+                  onDemoLogin(true, "Admin (démo)");
                   onClose();
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Tester Admin
+                Aperçu Admin (démo)
               </button>
             </div>
           </div>
@@ -152,7 +152,7 @@ export default function AuthModal({
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Ex. Mathieu & Victor"
+                  placeholder="Ex. STRALYKO"
                   className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
                 />
               </div>
