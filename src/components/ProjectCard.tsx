@@ -1,26 +1,36 @@
 "use client";
 
-import { ArrowUp, MessageCircle, Sparkles } from "lucide-react";
-import { CATEGORY_MAP, type Project } from "@/lib/types";
+import Link from "next/link";
+import { ArrowUpRight, Heart, MessageCircle, Sparkles } from "lucide-react";
+import {
+  CATEGORY_MAP,
+  getTotalCriteriaVotes,
+  type Project,
+  type VoteType,
+} from "@/lib/types";
+import { makeVoteKey } from "@/lib/votes";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
 
 interface ProjectCardProps {
   project: Project;
   commentCount: number;
-  hasVoted: boolean;
-  onVote: (projectId: string) => void;
+  votedKeys: string[];
+  onCastVote: (projectId: string, voteType: VoteType) => void;
   onSelect: (project: Project) => void;
 }
 
 export default function ProjectCard({
   project,
   commentCount,
-  hasVoted,
-  onVote,
+  votedKeys,
+  onCastVote,
   onSelect,
 }: ProjectCardProps) {
   const cat = CATEGORY_MAP[project.category];
+  const hasWantMore = votedKeys.includes(makeVoteKey(project.id, "want_more"));
+  const totalVotes = getTotalCriteriaVotes(project);
+  const pricing = project.identity?.pricing || "Gratuit";
 
   return (
     <article
@@ -50,8 +60,7 @@ export default function ProjectCard({
           coverVariant={project.cover_variant}
         />
 
-        {/* Subtle bottom gradient for badge legibility */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
 
         {/* Top Badges */}
         <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
@@ -62,23 +71,35 @@ export default function ProjectCard({
             {cat.label}
           </span>
           {project.featured && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-500/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-950 shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/95 px-2.5 py-0.5 text-[11px] font-semibold text-slate-950 shadow-sm">
               <Sparkles className="h-3 w-3" />
-              Coup de cœur
+              Sélection
             </span>
           )}
-          {project.is_example && (
-            <span className="inline-flex items-center rounded-full border border-white/25 bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-              Exemple
-            </span>
-          )}
+          <span className="inline-flex items-center rounded-full border border-white/20 bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
+            {pricing === "Payant" && project.identity?.price_amount
+              ? project.identity.price_amount
+              : pricing}
+          </span>
         </div>
 
-        {/* Creator tag */}
-        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-xs text-white/90">
-          <span className="truncate font-medium drop-shadow-sm">
+        {/* Creator Link */}
+        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-xs text-white/90">
+          <Link
+            href={`/createur/${project.creator_slug || "stralyko"}`}
+            onClick={(e) => e.stopPropagation()}
+            className="truncate font-medium drop-shadow-sm hover:text-white hover:underline"
+          >
             par {project.creator_name}
-          </span>
+          </Link>
+          <Link
+            href={`/creation/${project.slug}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white/95 backdrop-blur-sm transition hover:bg-black/80"
+          >
+            <span>Fiche</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
@@ -92,7 +113,7 @@ export default function ProjectCard({
           {project.pitch}
         </p>
 
-        {/* Integrated Audio Player for Music / audio demos */}
+        {/* Integrated Audio Player */}
         {project.audio_url && (
           <div className="mt-3">
             <AudioPlayer
@@ -118,15 +139,15 @@ export default function ProjectCard({
         )}
 
         {/* Footer Actions */}
-        <div className="mt-auto flex items-center justify-between border-t border-slate-200/70 pt-3.5 text-xs dark:border-white/10">
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-200/70 pt-3.5 text-xs dark:border-white/10">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onVote(project.id);
+              onCastVote(project.id, "want_more");
             }}
             style={
-              hasVoted
+              hasWantMore
                 ? {
                     backgroundColor: cat.softBg,
                     borderColor: cat.color,
@@ -135,21 +156,34 @@ export default function ProjectCard({
                 : undefined
             }
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold transition-all duration-200 active:scale-95 ${
-              hasVoted
+              hasWantMore
                 ? ""
                 : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
             }`}
           >
-            <ArrowUp className="h-3.5 w-3.5" />
-            <span>Bonne idée</span>
-            <span className="tabular-nums opacity-90">{project.votes}</span>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Voir la suite</span>
+            <span className="tabular-nums opacity-90">
+              {project.want_more_count || 0}
+            </span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400">
-            <MessageCircle className="h-3.5 w-3.5" />
-            <span className="tabular-nums">{commentCount}</span>
-            <span className="hidden sm:inline">avis</span>
-          </span>
+          <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+            <span
+              title="Total des votes sur les 5 critères"
+              className="inline-flex items-center gap-1 font-medium"
+            >
+              <Heart className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{totalVotes}</span>
+            </span>
+            <span
+              title="Commentaires"
+              className="inline-flex items-center gap-1 font-medium"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{commentCount}</span>
+            </span>
+          </div>
         </div>
       </div>
     </article>

@@ -1,0 +1,392 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ExternalLink,
+  Flag,
+  MessageCircle,
+  Send,
+  Sparkles,
+  User,
+} from "lucide-react";
+import {
+  CATEGORY_MAP,
+  type CommentItem,
+  type Project,
+  type VoteType,
+} from "@/lib/types";
+import { getSupabaseClient } from "@/lib/supabase";
+import {
+  getOrCreateVoterId,
+  loadVotedKeys,
+  makeVoteKey,
+  saveVotedKeys,
+  voteTypeToField,
+} from "@/lib/votes";
+import ProjectCover from "./ProjectCover";
+import AudioPlayer from "./AudioPlayer";
+import TransparencyCard from "./TransparencyCard";
+import VotePanel from "./VotePanel";
+import ReportModal from "./ReportModal";
+
+interface CreationDetailClientProps {
+  initialProject: Project;
+  initialComments: CommentItem[];
+}
+
+function formatDateFr(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(iso));
+  } catch {
+    return "";
+  }
+}
+
+export default function CreationDetailClient({
+  initialProject,
+  initialComments,
+}: CreationDetailClientProps) {
+  const [project, setProject] = useState<Project>(initialProject);
+  const [comments, setComments] = useState<CommentItem[]>(initialComments);
+  const [votedKeys, setVotedKeys] = useState<string[]>([]);
+  const [authorName, setAuthorName] = useState("");
+  const [content, setContent] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const cat = CATEGORY_MAP[project.category];
+
+  useEffect(() => {
+    setVotedKeys(loadVotedKeys());
+  }, []);
+
+  const handleCastVote = async (projectId: string, voteType: VoteType) => {
+    const key = makeVoteKey(projectId, voteType);
+    const already = votedKeys.includes(key);
+    const delta = already ? -1 : 1;
+    const field = voteTypeToField(voteType);
+
+    const nextKeys = already
+      ? votedKeys.filter((k) => k !== key)
+      : [...votedKeys, key];
+    setVotedKeys(nextKeys);
+    saveVotedKeys(nextKeys);
+
+    setProject((prev) => ({
+      ...prev,
+      [field]: Math.max(0, (prev[field] || 0) + delta),
+    }));
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const voterId = getOrCreateVoterId();
+      const { data } = await supabase.rpc("cast_project_vote", {
+        p_project_id: projectId,
+        p_voter_id: voterId,
+        p_vote_type: voteType,
+      });
+      if (data && typeof data === "object") {
+        setProject((prev) => ({ ...prev, ...(data as Partial<Project>) }));
+      }
+    }
+  };
+
+  const handleSubmitComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (honeypot.trim().length > 0) {
+      setContent("");
+      setFeedback("Merci pour ton retour !");
+      return;
+    }
+
+    const trimmed = content.trim();
+    if (trimmed.length < 2) {
+      setFeedback("Écris au moins quelques mots pour aider le créateur.");
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const supabase = getSupabaseClient();
+      const finalAuthor = authorName.trim() || "Invité";
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("comments")
+          .insert({
+            project_id: project.id,
+            author_name: finalAuthor,
+            content: trimmed,
+          })
+          .select()
+          .single();
+        if (error) throw new Error(error.message);
+        if (data) setComments((prev) => [data as CommentItem, ...prev]);
+      } else {
+        setComments((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            project_id: project.id,
+            author_name: finalAuthor,
+            content: trimmed,
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+      }
+      setContent("");
+      setFeedback("Ton avis a bien été publié !");
+    } catch {
+      setFeedback("Impossible d'envoyer le commentaire pour le moment.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitReport = async (
+    projectId: string,
+    reason: string,
+    details: string
+  ) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase.from("reports").insert({
+        project_id: projectId,
+        reason,
+        details,
+      });
+      if (error) throw new Error(error.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3 sm:px-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Retour à L&apos;Atelier IA</span>
+          </Link>
+
+          <Link
+            href={`/createur/${project.creator_slug || "stralyko"}`}
+            className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300"
+          >
+            Profil de {project.creator_name}
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900/80">
+          <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+            <ProjectCover
+              title={project.title}
+              category={project.category}
+              coverUrl={project.cover_url}
+              coverVariant={project.cover_variant}
+            />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900 via-slate-900/35 to-transparent" />
+            <div className="absolute bottom-4 left-5 flex flex-wrap items-center gap-2">
+              <span
+                style={{ backgroundColor: cat.color }}
+                className="rounded-full px-3 py-1 text-xs font-semibold text-white"
+              >
+                {cat.label}
+              </span>
+              {project.featured && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-semibold text-slate-950">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Sélection de la semaine
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-6 p-5 sm:p-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-4xl">
+                  {project.title}
+                </h1>
+                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                  Par{" "}
+                  <Link
+                    href={`/createur/${project.creator_slug || "stralyko"}`}
+                    className="font-semibold text-violet-600 hover:underline dark:text-violet-300"
+                  >
+                    {project.creator_name}
+                  </Link>{" "}
+                  · Publié le {formatDateFr(project.created_at)}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {project.project_url && (
+                  <a
+                    href={project.project_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ backgroundColor: cat.color }}
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110"
+                  >
+                    <span>Voir le projet final</span>
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-500 hover:border-rose-400 hover:text-rose-500 dark:border-white/15 dark:text-slate-400"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span>Signaler</span>
+                </button>
+              </div>
+            </div>
+
+            {project.audio_url && (
+              <AudioPlayer src={project.audio_url} accentColor={cat.color} />
+            )}
+
+            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 dark:border-white/10 dark:bg-white/[0.03]">
+              <p className="text-base font-medium leading-relaxed text-slate-900 dark:text-slate-100">
+                {project.pitch}
+              </p>
+              {project.description && (
+                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {project.description}
+                </p>
+              )}
+              {project.ai_tools.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-2">
+                  {project.ai_tools.map((tool) => (
+                    <span
+                      key={tool}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <TransparencyCard project={project} />
+
+            <VotePanel
+              project={project}
+              votedKeys={votedKeys}
+              onCastVote={handleCastVote}
+            />
+
+            {/* Guest Comments */}
+            <div className="border-t border-slate-200/80 pt-6 dark:border-white/10">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-white">
+                <MessageCircle className="h-5 w-5" style={{ color: cat.color }} />
+                <span>Avis & retours humains ({comments.length})</span>
+              </h2>
+
+              <form onSubmit={handleSubmitComment} className="mt-4 space-y-3">
+                <div className="hidden" aria-hidden="true">
+                  <input
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    maxLength={50}
+                    value={authorName}
+                    onChange={(e) => setAuthorName(e.target.value)}
+                    placeholder="Pseudo (optionnel — Invité)"
+                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                  />
+                  <div className="flex gap-2 sm:col-span-2">
+                    <input
+                      type="text"
+                      maxLength={800}
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Partage ton retour humain avec le créateur..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      style={{ backgroundColor: cat.color }}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                    >
+                      <Send className="h-4 w-4" />
+                      <span className="hidden sm:inline">Publier</span>
+                    </button>
+                  </div>
+                </div>
+                {feedback && (
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    {feedback}
+                  </p>
+                )}
+              </form>
+
+              <div className="mt-5 space-y-3">
+                {comments.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                    Aucun avis pour l&apos;instant — sois le premier humain à
+                    encourager ce créateur !
+                  </p>
+                ) : (
+                  comments.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
+                          <User className="h-3.5 w-3.5 text-slate-400" />
+                          {c.author_name || "Invité"}
+                        </span>
+                        <span className="text-slate-400">
+                          {formatDateFr(c.created_at)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        {c.content}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {reportOpen && (
+        <ReportModal
+          projectId={project.id}
+          projectTitle={project.title}
+          onClose={() => setReportOpen(false)}
+          onSubmitReport={handleSubmitReport}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,63 +1,48 @@
-# Guide de mise en ligne — L'Atelier IA (latelieria.app)
+# Guide de mise en ligne — L'Atelier IA V2 (latelieria.app)
 
-Ce guide explique pas à pas comment mettre **L'Atelier IA** en ligne gratuitement sur **Supabase + GitHub + Vercel**, en 10 à 15 minutes et sans connaissances techniques.
+Ce guide explique pas à pas comment mettre **L'Atelier IA V2** en ligne gratuitement sur **Supabase + GitHub + Vercel**.
+
+---
+
+## Nouveautés V2 déjà intégrées
+- **8 catégories :** Jeux vidéo, Livres, Images, Musiques, Applications, Vidéos, Créations 3D, Jeux de société.
+- **Carte d'identité de transparence** sur chaque fiche (Créateur, Concept, Production, Graphismes, Direction artistique, Tests, Prix).
+- **Notation sur 5 critères + bouton « Je veux voir la suite »** avec protection anti-faux-votes en base (`project_votes` + RPC `cast_project_vote`).
+- **Pages SEO individuelles** `/creation/[slug]` et **profils créateurs publics** `/createur/[slug]`.
+- **Modération complète :** limite de **3 soumissions/jour** par créateur (anti-spam IA) + bouton **Signaler** (`reports`) géré dans ton onglet **Admin**.
+- **Zéro faux chiffres :** tous les compteurs démarrent honnêtement à 0.
 
 ---
 
 ## Étape 1 — Préparer la base de données sur Supabase (gratuit)
 
-1. Connecte-toi sur [supabase.com](https://supabase.com) et clique sur **New project**.
-2. Choisis un nom (ex. `latelier-ia`), un mot de passe fort, et la région **West EU (Paris)** ou **Frankfurt**. Clique sur **Create new project** (attends ~1 minute).
-3. Dans le menu à gauche, clique sur **SQL Editor** puis **New query**.
-4. Ouvre le fichier `supabase/schema.sql` de ce dossier et copie tout son contenu dans l'éditeur.
-5. **Important :** tout en haut du script (ligne 15), remplace `ton-email@exemple.com` par **ton adresse email** (celle avec laquelle tu te créeras un compte sur le site pour accéder à l'onglet **Admin**).
-6. Clique sur **Run** (bouton vert). Tu dois voir `Success. No rows returned`.
-7. Récupère tes 2 clés dans **Project Settings** (icône engrenage en bas à gauche) → **API** :
-   - **Project URL** (ressemble à `https://xxxxxx.supabase.co`)
-   - **anon public** key (la longue clé publique)
-   Garde ces deux valeurs sous la main pour l'étape 3.
-
-> **Astuce pratique pour tester vite :** dans Supabase → **Authentication** → **Providers** → **Email**, tu peux désactiver temporairement *Confirm email* si tu veux que les créateurs puissent se connecter immédiatement après inscription sans attendre de mail de confirmation.
+1. Connecte-toi sur [supabase.com](https://supabase.com) et ouvre (ou crée) ton projet `latelier-ia`.
+2. Dans le menu à gauche, clique sur **SQL Editor** → **New query**.
+3. Copie-colle tout le contenu du fichier `supabase/schema.sql`.
+   - *(Si tu avais déjà exécuté l'ancien script V1, lance d'abord `drop table if exists public.comments, public.projects cascade;` avant de lancer le nouveau script V2.)*
+4. **Important :** remplace `ton-email@exemple.com` (ligne 15) par **ton adresse email d'admin**.
+5. Clique sur **Run** → tu dois voir `Success. No rows returned`.
+6. Dans **Project Settings → API**, récupère :
+   - **Project URL**
+   - **anon public** key
 
 ---
 
-## Étape 2 — Mettre le code sur GitHub (gratuit)
+## Étape 2 — Déployer automatiquement depuis GitHub sur Vercel (gratuit)
 
-1. Connecte-toi sur [github.com](https://github.com) et clique sur **+** → **New repository**.
-2. Nomme le dépôt `latelier-ia`, laisse-le en **Private** ou **Public**, et clique sur **Create repository** (ne coche pas README).
-3. Depuis ton PC (dans le dossier dézippé `latelier-ia`), ouvre un terminal et lance :
+Le code V2 est déjà poussé sur ton dépôt GitHub `mathieudicarlo-54/latelier-ia`.
 
-```bash
-git remote add origin https://github.com/TON-PSEUDO/latelier-ia.git
-git branch -M main
-git push -u origin main
-```
-
-*(Si tu préfères sans terminal : tu peux aussi glisser-déposer les fichiers directement dans GitHub Desktop ou sur github.com via "uploading an existing file".)*
+1. Connecte-toi sur [vercel.com](https://vercel.com) avec GitHub → **Add New… → Project** → **Import** sur `latelier-ia`.
+2. Dans **Environment Variables**, ajoute ces **3 lignes** :
+   - `NEXT_PUBLIC_SUPABASE_URL` = ton *Project URL*
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = ta clé *anon public*
+   - `NEXT_PUBLIC_ADMIN_EMAIL` = ton adresse email d'admin (identique à `schema.sql`)
+3. Clique sur **Deploy** (en 1 à 2 minutes, ton site est en ligne !).
 
 ---
 
-## Étape 3 — Mettre le site en ligne sur Vercel (gratuit)
+## Étape 3 — Brancher `latelieria.app`
 
-1. Connecte-toi sur [vercel.com](https://vercel.com) avec ton compte GitHub.
-2. Clique sur **Add New…** → **Project**, puis **Import** en face de `latelier-ia`.
-3. Ouvre la section **Environment Variables** et ajoute ces **3 lignes** :
-   - `NEXT_PUBLIC_SUPABASE_URL` = ton *Project URL* de l'étape 1
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = ta clé *anon public* de l'étape 1
-   - `NEXT_PUBLIC_ADMIN_EMAIL` = ton adresse email d'admin (la même que dans `schema.sql`)
-4. Clique sur **Deploy**.
-
-En 1 à 2 minutes, ton site est en ligne sur une adresse gratuite du type `https://latelier-ia.vercel.app` !
-
-> **Première connexion Admin :** ouvre ton site, clique sur **Compte** en haut à droite, crée ton compte avec l'email mis dans `NEXT_PUBLIC_ADMIN_EMAIL`, et l'onglet **Admin** apparaît automatiquement pour valider les créations.
-
----
-
-## Étape 4 — Brancher ton nom de domaine `latelieria.app` (quand tu veux)
-
-1. Réserve `latelieria.app` (~15 €/an) chez **Cloudflare Registrar**, **Porkbun** ou **OVHcloud**.
-2. Dans Vercel, ouvre ton projet → **Settings** → **Domains** → tape `latelieria.app` et clique sur **Add**.
-3. Vercel t'affiche 2 lignes DNS simples (un enregistrement `A` et un `CNAME` pour `www`) à recopier dans la zone DNS de ton registrar.
-4. En quelques minutes, `https://latelieria.app` est actif avec le cadenas HTTPS automatique !
-
-*(Pense aussi à ajouter `https://latelieria.app` dans Supabase → Authentication → URL Configuration → Site URL.)*
+1. Dans Vercel → **Settings → Domains** → ajoute `latelieria.app`.
+2. Recopie les 2 lignes DNS indiquées chez ton registrar (Cloudflare, Porkbun ou OVHcloud).
+3. Dans Supabase → **Authentication → URL Configuration**, renseigne `https://latelieria.app` en **Site URL**.

@@ -8,9 +8,15 @@ import {
   Lock,
   Music,
   Send,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { CATEGORIES, type AppUser, type CategoryId } from "@/lib/types";
+import {
+  CATEGORIES,
+  type AppUser,
+  type CategoryId,
+  type TransparencyIdentity,
+} from "@/lib/types";
 
 export interface NewProjectPayload {
   title: string;
@@ -20,6 +26,7 @@ export interface NewProjectPayload {
   ai_tools: string[];
   creator_name: string;
   project_url: string;
+  identity: TransparencyIdentity;
   coverFile: File | null;
   audioFile: File | null;
 }
@@ -36,12 +43,22 @@ export default function SubmitForm({
   onSubmitProject,
 }: SubmitFormProps) {
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<CategoryId>("jeux");
+  const [category, setCategory] = useState<CategoryId>("jeux-video");
   const [pitch, setPitch] = useState("");
   const [description, setDescription] = useState("");
   const [toolsText, setToolsText] = useState("");
   const [creatorName, setCreatorName] = useState(user?.name || "");
   const [projectUrl, setProjectUrl] = useState("");
+
+  // Carte d'identité de transparence (valeurs par défaut intelligentes)
+  const [concept, setConcept] = useState("Imaginé par un humain");
+  const [production, setProduction] = useState("Générée avec l'IA");
+  const [graphics, setGraphics] = useState("Générés avec l'IA");
+  const [artDirection, setArtDirection] = useState("Humaine");
+  const [testing, setTesting] = useState("Humains");
+  const [pricing, setPricing] = useState<"Gratuit" | "Payant">("Gratuit");
+  const [priceAmount, setPriceAmount] = useState("");
+
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -58,9 +75,9 @@ export default function SubmitForm({
           Connecte-toi pour proposer ta création
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          L&apos;exploration, les votes et les commentaires sont ouverts à tous
-          sans compte. Pour publier ton propre jeu, livre, image, musique ou
-          appli, crée un compte créateur gratuit en 10 secondes.
+          L&apos;exploration, les évaluations et les commentaires sont ouverts à
+          tous sans compte. Pour publier ton projet (limite de 3 soumissions par
+          jour anti-spam), crée un compte créateur gratuit en 10 secondes.
         </p>
         <button
           type="button"
@@ -102,6 +119,15 @@ export default function SubmitForm({
         ai_tools: aiTools.length > 0 ? aiTools : ["IA"],
         creator_name: creatorName.trim() || user.name || "Créateur",
         project_url: projectUrl.trim(),
+        identity: {
+          concept: concept.trim() || "Humain",
+          production: production.trim() || "Générée avec l'IA",
+          graphics: graphics.trim() || "Générés avec l'IA",
+          art_direction: artDirection.trim() || "Humaine",
+          testing: testing.trim() || "Humains",
+          pricing,
+          price_amount: pricing === "Payant" ? priceAmount.trim() : undefined,
+        },
         coverFile,
         audioFile,
       });
@@ -129,7 +155,7 @@ export default function SubmitForm({
       <div className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
           <Sparkles className="h-3.5 w-3.5" />
-          Soumission transparente 100 % IA
+          Soumission transparente 100 % IA (max 3/jour)
         </span>
         <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white">
           Proposer une création
@@ -156,7 +182,7 @@ export default function SubmitForm({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Category Selector */}
+        {/* 8 Categories Selector */}
         <div>
           <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Catégorie
@@ -174,7 +200,7 @@ export default function SubmitForm({
                       ? { backgroundColor: c.color, borderColor: c.color }
                       : undefined
                   }
-                  className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition-all ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                     active
                       ? "text-white shadow-md"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
@@ -247,6 +273,116 @@ export default function SubmitForm({
           />
         </div>
 
+        {/* Carte d'identité de transparence */}
+        <div className="space-y-4 rounded-2xl border border-violet-500/25 bg-violet-500/[0.04] p-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-violet-500" />
+            <h3 className="font-display text-sm font-bold text-slate-800 dark:text-white">
+              Carte d&apos;identité de transparence
+            </h3>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Concept
+              </label>
+              <input
+                type="text"
+                value={concept}
+                onChange={(e) => setConcept(e.target.value)}
+                placeholder="Ex. Imaginé par un père et son fils"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Programmation / Production
+              </label>
+              <select
+                value={production}
+                onChange={(e) => setProduction(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+              >
+                <option value="Générée avec l'IA">Générée avec l&apos;IA</option>
+                <option value="Mixte Humain + IA">Mixte Humain + IA</option>
+                <option value="Majoritairement humaine + aide IA">Majoritairement humaine + aide IA</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Graphismes / Visuels
+              </label>
+              <select
+                value={graphics}
+                onChange={(e) => setGraphics(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+              >
+                <option value="Générés avec l'IA">Générés avec l&apos;IA</option>
+                <option value="Mixte Humain + IA">Mixte Humain + IA</option>
+                <option value="Création humaine">Création humaine</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Direction artistique
+              </label>
+              <select
+                value={artDirection}
+                onChange={(e) => setArtDirection(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+              >
+                <option value="Humaine">Humaine</option>
+                <option value="Co-dirigée avec l'IA">Co-dirigée avec l&apos;IA</option>
+                <option value="Générée par IA">Générée par IA</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Tests & équilibrage
+              </label>
+              <input
+                type="text"
+                value={testing}
+                onChange={(e) => setTesting(e.target.value)}
+                placeholder="Ex. Humains"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Prix
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={pricing}
+                  onChange={(e) =>
+                    setPricing(e.target.value as "Gratuit" | "Payant")
+                  }
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                >
+                  <option value="Gratuit">Gratuit</option>
+                  <option value="Payant">Payant</option>
+                </select>
+                {pricing === "Payant" && (
+                  <input
+                    type="text"
+                    value={priceAmount}
+                    onChange={(e) => setPriceAmount(e.target.value)}
+                    placeholder="Ex. 4,99 €"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -302,7 +438,7 @@ export default function SubmitForm({
               {audioFile ? audioFile.name : "Extrait audio MP3 (optionnel)"}
             </span>
             <span className="mt-0.5 text-[11px] text-slate-400">
-              Idéal pour la catégorie Musique
+              Idéal pour la catégorie Musiques
             </span>
             <input
               type="file"

@@ -1,27 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, ShieldCheck, Sparkles, X } from "lucide-react";
-import { CATEGORY_MAP, type Project, type ProjectStatus } from "@/lib/types";
+import { Check, Clock, Flag, ShieldCheck, Sparkles, X } from "lucide-react";
+import {
+  CATEGORY_MAP,
+  type Project,
+  type ProjectStatus,
+  type ReportItem,
+} from "@/lib/types";
 import ProjectCover from "./ProjectCover";
 
 interface AdminPanelProps {
   projects: Project[];
+  reports: ReportItem[];
   onModerate: (
     projectId: string,
     updates: { status?: ProjectStatus; featured?: boolean }
   ) => Promise<void>;
+  onResolveReport: (reportId: string) => Promise<void>;
 }
 
-export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
-  const [filter, setFilter] = useState<ProjectStatus>("pending");
+export default function AdminPanel({
+  projects,
+  reports,
+  onModerate,
+  onResolveReport,
+}: AdminPanelProps) {
+  const [filter, setFilter] = useState<ProjectStatus | "reports">("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const pendingCount = projects.filter((p) => p.status === "pending").length;
   const approvedCount = projects.filter((p) => p.status === "approved").length;
   const rejectedCount = projects.filter((p) => p.status === "rejected").length;
+  const openReports = reports.filter((r) => r.status === "open");
 
-  const filtered = projects.filter((p) => p.status === filter);
+  const filtered =
+    filter === "reports" ? [] : projects.filter((p) => p.status === filter);
 
   const runAction = async (
     id: string,
@@ -44,11 +58,11 @@ export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
             Espace de validation Admin
           </span>
           <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white">
-            Modération des créations
+            Modération & signalements
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Publie, mets en Coup de cœur ou refuse les projets soumis en un
-            clic.
+            Publie, mets en Sélection de la semaine, refuse ou traite les
+            signalements en un clic.
           </p>
         </div>
 
@@ -58,6 +72,7 @@ export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
               { id: "pending", label: `En attente (${pendingCount})` },
               { id: "approved", label: `Publiés (${approvedCount})` },
               { id: "rejected", label: `Refusés (${rejectedCount})` },
+              { id: "reports", label: `Signalements (${openReports.length})` },
             ] as const
           ).map((tab) => (
             <button
@@ -76,7 +91,50 @@ export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {filter === "reports" ? (
+        openReports.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15">
+            <Flag className="mx-auto h-8 w-8 text-slate-400" />
+            <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+              Aucun signalement ouvert pour le moment.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {openReports.map((r) => {
+              const target = projects.find((p) => p.id === r.project_id);
+              return (
+                <div
+                  key={r.id}
+                  className="flex flex-col gap-3 rounded-2xl border border-rose-500/25 bg-white/90 p-4 dark:bg-slate-900/80 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                      {r.reason}
+                    </p>
+                    <h3 className="mt-0.5 font-display text-base font-bold text-slate-900 dark:text-white">
+                      {target?.title || r.project_title || r.project_id}
+                    </h3>
+                    {r.details && (
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {r.details}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onResolveReport(r.id)}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Marquer comme traité
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : filtered.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15">
           <Clock className="mx-auto h-8 w-8 text-slate-400" />
           <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">
@@ -113,7 +171,7 @@ export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
                     {p.featured && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-slate-950">
                         <Sparkles className="h-3 w-3" />
-                        Coup de cœur
+                        Sélection
                       </span>
                     )}
                     <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -158,7 +216,7 @@ export default function AdminPanel({ projects, onModerate }: AdminPanelProps) {
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    {p.featured ? "Retirer Coup de cœur" : "Coup de cœur"}
+                    {p.featured ? "Retirer Sélection" : "Sélection semaine"}
                   </button>
 
                   {p.status !== "rejected" && (

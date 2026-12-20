@@ -1,0 +1,83 @@
+import { createClient } from "@supabase/supabase-js";
+import { SEED_COMMENTS, SEED_CREATORS, SEED_PROJECTS } from "./seedData";
+import { isSupabaseConfigured } from "./supabase";
+import type { CommentItem, CreatorProfile, Project } from "./types";
+
+function getServerSupabase() {
+  if (!isSupabaseConfigured()) return null;
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false } }
+  );
+}
+
+export async function getAllApprovedProjects(): Promise<Project[]> {
+  const supabase = getServerSupabase();
+  if (supabase) {
+    const { data } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("status", "approved")
+      .order("created_at", { ascending: false });
+    if (data && data.length > 0) {
+      return data as Project[];
+    }
+  }
+  return SEED_PROJECTS.filter((p) => p.status === "approved");
+}
+
+export async function getProjectBySlug(
+  slug: string
+): Promise<{ project: Project; comments: CommentItem[] } | null> {
+  const supabase = getServerSupabase();
+  if (supabase) {
+    const { data: project } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("slug", slug)
+      .eq("status", "approved")
+      .maybeSingle();
+
+    if (project) {
+      const { data: comments } = await supabase
+        .from("comments")
+        .select("*")
+        .eq("project_id", project.id)
+        .order("created_at", { ascending: false });
+      return {
+        project: project as Project,
+        comments: (comments as CommentItem[]) || [],
+      };
+    }
+  }
+
+  const local = SEED_PROJECTS.find(
+    (p) => p.slug === slug && p.status === "approved"
+  );
+  if (!local) return null;
+  return {
+    project: local,
+    comments: SEED_COMMENTS.filter((c) => c.project_id === local.id),
+  };
+}
+
+export async function getCreatorBySlug(
+  slug: string
+): Promise<{ profile: CreatorProfile; projects: Project[] } | null> {
+  const all = await getAllApprovedProjects();
+  const creatorProjects = all.filter((p) => p.creator_slug === slug);
+
+  if (creatorProjects.length === 0 && !SEED_CREATORS[slug]) {
+    return null;
+  }
+
+  const known = SEED_CREATORS[slug];
+  const profile: CreatorProfile = known || {
+    slug,
+    name: creatorProjects[0]?.creator_name || slug,
+    bio: "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.",
+  };
+
+  return { profile, projects: creatorProjects };
+}
