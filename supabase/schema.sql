@@ -350,6 +350,16 @@ create policy "reports_update_admin_only"
   on public.reports for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- 8b. Droits Postgres (GRANT) necessaires aux nouveaux projets Supabase
+grant usage on schema public to anon, authenticated;
+grant select on public.projects to anon, authenticated;
+grant insert, update, delete on public.projects to authenticated;
+grant select, insert on public.comments to anon, authenticated;
+grant delete on public.comments to authenticated;
+grant insert on public.reports to anon, authenticated;
+grant select, update, delete on public.reports to authenticated;
+grant select, update on public.profiles to authenticated;
+
 -- 9. Bucket Storage 'media' pour les couvertures et extraits audio MP3
 insert into storage.buckets (id, name, public)
 values ('media', 'media', true)
