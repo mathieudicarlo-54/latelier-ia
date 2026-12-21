@@ -32,6 +32,7 @@ import {
   type Project,
   type ProjectStatus,
   type PrivacyRequestItem,
+  type StorageCleanupItem,
   type ReportItem,
   type SortMode,
   type VoteType,
@@ -104,6 +105,7 @@ export default function AtelierApp() {
   const [showDeletedBanner, setShowDeletedBanner] = useState(false);
   const [deletedBannerNote, setDeletedBannerNote] = useState<string | null>(null);
   const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestItem[]>([]);
+  const [storageCleanupQueue, setStorageCleanupQueue] = useState<StorageCleanupItem[]>([]);
 
   // Retour depuis le lien de confirmation e-mail
   useEffect(() => {
@@ -408,11 +410,18 @@ export default function AtelierApp() {
           .order("created_at", { ascending: false })
           .limit(100);
         setPrivacyRequests((privData as PrivacyRequestItem[]) || []);
+        const { data: cleanupData } = await supabase
+          .from("storage_cleanup_queue")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100);
+        setStorageCleanupQueue((cleanupData as StorageCleanupItem[]) || []);
       } else {
         setAdminProjects([]);
         setReports([]);
         setAdminProfiles([]);
         setPrivacyRequests([]);
+        setStorageCleanupQueue([]);
       }
     };
 
@@ -594,6 +603,11 @@ export default function AtelierApp() {
     [privacyRequests]
   );
 
+  const openStorageCleanupCount = useMemo(
+    () => storageCleanupQueue.filter((i) => i.status === "open").length,
+    [storageCleanupQueue]
+  );
+
   const allKnownProjects = useMemo(
     () => [...galleryProjects, ...weeklyProjects, ...adminProjects, ...projects],
     [galleryProjects, weeklyProjects, adminProjects, projects]
@@ -754,6 +768,19 @@ export default function AtelierApp() {
       created_at: new Date().toISOString(),
     };
     setReports((prev) => [localReport, ...prev]);
+  };
+
+  const handleResolveStorageCleanup = async (itemId: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase
+        .from("storage_cleanup_queue")
+        .update({ status: "resolved" })
+        .eq("id", itemId);
+    }
+    setStorageCleanupQueue((prev) =>
+      prev.map((i) => (i.id === itemId ? { ...i, status: "resolved" } : i))
+    );
   };
 
   const handleResolvePrivacyRequest = async (requestId: string) => {
@@ -1055,7 +1082,7 @@ export default function AtelierApp() {
     setMobileMenuOpen(false);
   };
 
-  const adminBadgeCount = pendingCount + openReportsCount + openPrivacyCount;
+  const adminBadgeCount = pendingCount + openReportsCount + openPrivacyCount + openStorageCleanupCount;
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
@@ -1650,6 +1677,8 @@ export default function AtelierApp() {
             onToggleBanUser={handleToggleBanUser}
             privacyRequests={privacyRequests}
             onResolvePrivacyRequest={handleResolvePrivacyRequest}
+            storageCleanupQueue={storageCleanupQueue}
+            onResolveStorageCleanup={handleResolveStorageCleanup}
           />
         )}
       </main>

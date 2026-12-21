@@ -733,10 +733,8 @@ create index if not exists idx_privacy_requests_status_created
 
 alter table public.privacy_requests enable row level security;
 
+-- Insertions exclusivement cote serveur via POST /api/privacy-request (service_role + rate limit distribue)
 drop policy if exists "privacy_requests_insert_public" on public.privacy_requests;
-create policy "privacy_requests_insert_public"
-  on public.privacy_requests for insert to anon, authenticated
-  with check (status = 'open');
 
 drop policy if exists "privacy_requests_select_admin_only" on public.privacy_requests;
 create policy "privacy_requests_select_admin_only"
@@ -754,8 +752,44 @@ create policy "privacy_requests_delete_admin_only"
   on public.privacy_requests for delete to authenticated
   using (public.is_admin());
 
-grant insert on public.privacy_requests to anon, authenticated;
+revoke insert on table public.privacy_requests from public, anon, authenticated;
 grant select, update, delete on public.privacy_requests to authenticated;
+
+-- 9quater. File persistante de nettoyage Storage (ecrite uniquement par service_role, geree par l'admin)
+create table if not exists public.storage_cleanup_queue (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  bucket_id text not null default 'media',
+  file_path text not null,
+  reason text not null,
+  status text not null default 'open' check (status in ('open', 'resolved')),
+  attempts integer not null default 1,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_storage_cleanup_queue_status_created
+  on public.storage_cleanup_queue (status, created_at desc);
+
+alter table public.storage_cleanup_queue enable row level security;
+
+drop policy if exists "storage_cleanup_queue_select_admin_only" on public.storage_cleanup_queue;
+create policy "storage_cleanup_queue_select_admin_only"
+  on public.storage_cleanup_queue for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "storage_cleanup_queue_update_admin_only" on public.storage_cleanup_queue;
+create policy "storage_cleanup_queue_update_admin_only"
+  on public.storage_cleanup_queue for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "storage_cleanup_queue_delete_admin_only" on public.storage_cleanup_queue;
+create policy "storage_cleanup_queue_delete_admin_only"
+  on public.storage_cleanup_queue for delete to authenticated
+  using (public.is_admin());
+
+revoke all on table public.storage_cleanup_queue from public, anon, authenticated;
+grant select, update, delete on public.storage_cleanup_queue to authenticated;
 
 -- 10. Donnees de demonstration volontairement omises : relancer ce script ne reintroduit jamais de creations en production.
 

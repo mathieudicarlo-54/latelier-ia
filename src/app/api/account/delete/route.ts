@@ -5,6 +5,7 @@ import { checkRateLimit } from "@/lib/rateLimit";
 export const dynamic = "force-dynamic";
 
 const MEDIA_PUBLIC_MARKER = "/storage/v1/object/public/media/";
+const LIST_PAGE_SIZE = 1000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AdminClient = SupabaseClient<any, any, any>;
@@ -58,7 +59,8 @@ function namesFrom(rows: unknown): string[] {
 
 async function listOwnedMediaPathsStrict(
   admin: AdminClient,
-  userId: string
+  userId: string,
+  listingErrors: string[]
 ): Promise<{ owned: Set<string>; rpcAvailable: boolean }> {
   const owned = new Set<string>();
   try {
@@ -69,43 +71,63 @@ async function listOwnedMediaPathsStrict(
       namesFrom(data).forEach((n) => owned.add(n));
       return { owned, rpcAvailable: true };
     }
-    console.warn(
-      "[account/delete] list_owned_media_paths indisponible, repli strict sur <userId>/ :",
-      error.message
-    );
+    const msg = `RPC list_owned_media_paths en échec : ${error.message}`;
+    listingErrors.push(msg);
+    console.error("[account/delete]", msg);
   } catch (err) {
-    console.warn(
-      "[account/delete] Erreur appel list_owned_media_paths, repli strict sur <userId>/ :",
-      err
-    );
+    const msg = `Exception RPC list_owned_media_paths : ${err instanceof Error ? err.message : String(err)}`;
+    listingErrors.push(msg);
+    console.error("[account/delete]", msg);
   }
   return { owned, rpcAvailable: false };
 }
 
-async function listUserPrefixRecursive(
+async function listUserPrefixRecursivePaginated(
   bucket: MediaBucket,
   userId: string,
   prefix: string,
-  depth: number
+  depth: number,
+  listingErrors: string[]
 ): Promise<string[]> {
   if (depth > 4) return [];
   const out: string[] = [];
-  const { data, error } = await bucket.list(prefix, { limit: 1000 });
-  if (error) {
-    console.error(`[account/delete] Echec listage Storage ("${prefix}"):`, error.message);
-    return out;
-  }
-  for (const entry of data || []) {
-    const normalized = normalizeStoragePath(`${prefix}/${entry.name}`);
-    if (!normalized || !normalized.startsWith(`${userId}/`)) continue;
-    if (entry.id) {
-      out.push(normalized);
-    } else {
-      out.push(
-        ...(await listUserPrefixRecursive(bucket, userId, normalized, depth + 1))
-      );
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await bucket.list(prefix, {
+      limit: LIST_PAGE_SIZE,
+      offset,
+    });
+    if (error) {
+      const msg = `Echec listage Storage ("${prefix}", offset=${offset}) : ${error.message}`;
+      listingErrors.push(msg);
+      console.error("[account/delete]", msg);
+      break;
     }
+
+    const batch = data || [];
+    for (const entry of batch) {
+      const normalized = normalizeStoragePath(`${prefix}/${entry.name}`);
+      if (!normalized || !normalized.startsWith(`${userId}/`)) continue;
+      if (entry.id) {
+        out.push(normalized);
+      } else {
+        out.push(
+          ...(await listUserPrefixRecursivePaginated(
+            bucket,
+            userId,
+            normalized,
+            depth + 1,
+            listingErrors
+          ))
+        );
+      }
+    }
+
+    if (batch.length < LIST_PAGE_SIZE) break;
+    offset += batch.length;
   }
+
   return out;
 }
 
@@ -167,13 +189,26 @@ export async function POST(req: NextRequest) {
   // 1. Nettoyage Storage strictement limité aux fichiers appartenant à l'utilisateur
   let removedCount = 0;
   let failedCount = 0;
+  const listingErrors: string[] = [];
+  let remainingFailed: string[] = [];
+
   try {
     const bucket = admin.storage.from("media");
-    const { owned, rpcAvailable } = await listOwnedMediaPathsStrict(admin, user.id);
+    const { owned, rpcAvailable } = await listOwnedMediaPathsStrict(
+      admin,
+      user.id,
+      listingErrors
+    );
     const toRemove = new Set<string>(owned);
 
-    // Dossier personnel <userId>/... (uniquement chemins normalisés sous <userId>/)
-    const prefixFiles = await listUserPrefixRecursive(bucket, user.id, user.id, 0);
+    // Parcours paginé (> 1000 fichiers) et récursif du dossier personnel <userId>/
+    const prefixFiles = await listUserPrefixRecursivePaginated(
+      bucket,
+      user.id,
+      user.id,
+      0,
+      listingErrors
+    );
     for (const p of prefixFiles) {
       if (!rpcAvailable || owned.has(p) || p.startsWith(`${user.id}/`)) {
         toRemove.add(p);
@@ -181,10 +216,16 @@ export async function POST(req: NextRequest) {
     }
 
     // Médias cités dans les projets : supprimés UNIQUEMENT si propriété vérifiée
-    const { data: userProjects } = await admin
+    const { data: userProjects, error: projSelectErr } = await admin
       .from("projects")
       .select("cover_url, video_url, audio_url")
       .eq("creator_id", user.id);
+
+    if (projSelectErr) {
+      const msg = `Echec lecture URLs projets : ${projSelectErr.message}`;
+      listingErrors.push(msg);
+      console.error("[account/delete]", msg);
+    }
 
     for (const proj of userProjects || []) {
       for (const candidate of [proj.cover_url, proj.video_url, proj.audio_url]) {
@@ -199,7 +240,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const removeBatch = async (paths: string[]): Promise<{ removed: number; failedPaths: string[] }> => {
+    const removeBatch = async (
+      paths: string[]
+    ): Promise<{ removed: number; failedPaths: string[] }> => {
       let removed = 0;
       const failedPaths: string[] = [];
       for (let i = 0; i < paths.length; i += 100) {
@@ -215,7 +258,11 @@ export async function POST(req: NextRequest) {
         } else if (Array.isArray(removedRows)) {
           const removedSet = new Set(
             removedRows
-              .map((r) => (typeof (r as { name?: unknown })?.name === "string" ? (r as { name: string }).name : ""))
+              .map((r) =>
+                typeof (r as { name?: unknown })?.name === "string"
+                  ? (r as { name: string }).name
+                  : ""
+              )
               .filter(Boolean)
           );
           removed += removedRows.length;
@@ -235,7 +282,7 @@ export async function POST(req: NextRequest) {
     const firstPass = await removeBatch(allPaths);
     removedCount += firstPass.removed;
 
-    let remainingFailed = firstPass.failedPaths;
+    remainingFailed = firstPass.failedPaths;
     if (remainingFailed.length > 0) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       const retryPass = await removeBatch(remainingFailed);
@@ -251,8 +298,57 @@ export async function POST(req: NextRequest) {
       );
     }
   } catch (err) {
+    const msg = `Erreur inattendue nettoyage Storage : ${err instanceof Error ? err.message : String(err)}`;
+    listingErrors.push(msg);
     failedCount += 1;
-    console.error(`[account/delete] Erreur inattendue nettoyage Storage pour ${user.id}:`, err);
+    console.error(`[account/delete] ${msg}`);
+  }
+
+  // Enregistrer tout échec de listage ou de suppression dans la file persistante admin
+  const queueRows: Array<{
+    user_id: string;
+    bucket_id: string;
+    file_path: string;
+    reason: string;
+    status: "open";
+    attempts: number;
+  }> = [];
+
+  for (const failedPath of remainingFailed) {
+    queueRows.push({
+      user_id: user.id,
+      bucket_id: "media",
+      file_path: failedPath,
+      reason: "Echec suppression Storage après 2 tentatives",
+      status: "open",
+      attempts: 2,
+    });
+  }
+  if (listingErrors.length > 0) {
+    queueRows.push({
+      user_id: user.id,
+      bucket_id: "media",
+      file_path: `__prefix__:${user.id}/`,
+      reason: listingErrors.join(" | ").slice(0, 800),
+      status: "open",
+      attempts: 1,
+    });
+  }
+
+  if (queueRows.length > 0) {
+    try {
+      const { error: queueErr } = await admin
+        .from("storage_cleanup_queue")
+        .insert(queueRows);
+      if (queueErr) {
+        console.error(
+          "[account/delete] Impossible d'enregistrer dans storage_cleanup_queue :",
+          queueErr.message
+        );
+      }
+    } catch (err) {
+      console.error("[account/delete] Exception storage_cleanup_queue :", err);
+    }
   }
 
   // 2. Créations (commentaires, votes et signalements liés suivent en cascade)
@@ -279,8 +375,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const listingFailed = listingErrors.length > 0;
   return NextResponse.json({
     ok: true,
-    storageCleanup: { removedCount, failedCount, pendingManualCleanup: failedCount > 0 },
+    storageCleanup: {
+      removedCount,
+      failedCount,
+      listingFailed,
+      pendingManualCleanup: failedCount > 0 || listingFailed,
+    },
   });
 }

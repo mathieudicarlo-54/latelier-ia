@@ -202,6 +202,17 @@ export interface AdminProfile {
   created_at: string;
 }
 
+export interface StorageCleanupItem {
+  id: string;
+  user_id?: string | null;
+  bucket_id: string;
+  file_path: string;
+  reason: string;
+  status: "open" | "resolved";
+  attempts: number;
+  created_at: string;
+}
+
 export interface PrivacyRequestItem {
   id: string;
   request_type: "acces" | "rectification" | "effacement" | "opposition" | "portabilite" | "autre";

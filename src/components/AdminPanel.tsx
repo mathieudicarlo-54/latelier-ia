@@ -11,6 +11,7 @@ import {
   type CommentItem,
   type AdminProfile,
   type PrivacyRequestItem,
+  type StorageCleanupItem,
 } from "@/lib/types";
 import ProjectCover from "./ProjectCover";
 import EditProjectModal from "./EditProjectModal";
@@ -31,6 +32,8 @@ interface AdminPanelProps {
   onToggleBanUser: (userId: string, nextBanned: boolean) => Promise<void>;
   privacyRequests?: PrivacyRequestItem[];
   onResolvePrivacyRequest?: (requestId: string) => Promise<void>;
+  storageCleanupQueue?: StorageCleanupItem[];
+  onResolveStorageCleanup?: (itemId: string) => Promise<void>;
 }
 
 function formatDate(iso: string) {
@@ -54,6 +57,8 @@ export default function AdminPanel({
   onToggleBanUser,
   privacyRequests = [],
   onResolvePrivacyRequest,
+  storageCleanupQueue = [],
+  onResolveStorageCleanup,
 }: AdminPanelProps) {
   const [commentQuery, setCommentQuery] = useState("");
   const [commentLimit, setCommentLimit] = useState(30);
@@ -562,6 +567,50 @@ export default function AdminPanel({
                 ) : (
                   <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
                     Traitée
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {storageCleanupQueue.length > 0 && (
+        <section className="rounded-3xl border border-amber-500/25 bg-white/85 p-5 dark:border-amber-400/25 dark:bg-slate-900/75 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              File de nettoyage Storage ({storageCleanupQueue.filter((i) => i.status === "open").length} en attente)
+            </h3>
+          </div>
+          <ul className="space-y-3">
+            {storageCleanupQueue.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03] sm:flex-row sm:items-start"
+              >
+                <div className="min-w-0 space-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono font-semibold text-amber-700 dark:text-amber-300">
+                      {item.bucket_id}/{item.file_path}
+                    </span>
+                    <span className="text-slate-400">
+                      {item.attempts} tentative(s) · {formatDate(item.created_at)}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">{item.reason}</p>
+                </div>
+                {item.status === "open" && onResolveStorageCleanup ? (
+                  <button
+                    type="button"
+                    onClick={() => void onResolveStorageCleanup(item.id)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Marquer purgé
+                  </button>
+                ) : (
+                  <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                    Purgé
                   </span>
                 )}
               </li>

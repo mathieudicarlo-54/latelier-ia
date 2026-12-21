@@ -68,11 +68,9 @@ export async function POST(req: NextRequest) {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
-  if (!url || !key) {
+  if (!url || !serviceRoleKey) {
     return NextResponse.json(
       {
         error:
@@ -82,7 +80,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const supabase = createClient(url, key, {
+  const supabase = createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
