@@ -19,18 +19,18 @@ export async function generateMetadata({
   const { slug } = await params;
   const data = await getCreatorBySlug(slug);
   if (!data) {
-    return { title: "Créateur introuvable — L'Atelier IA" };
+    return { title: "Créateur introuvable — SONGEVIA" };
   }
 
   return {
-    title: `${data.profile.name} — Profil créateur | L'Atelier IA`,
+    title: `${data.profile.name} — Profil créateur | SONGEVIA`,
     description: data.profile.bio,
     alternates: {
       canonical: `/createur/${encodeURIComponent(slug)}`,
     },
     openGraph: {
       url: `${SITE_URL}/createur/${encodeURIComponent(slug)}`,
-      title: `${data.profile.name} sur L'Atelier IA`,
+      title: `${data.profile.name} sur SONGEVIA`,
       description: data.profile.bio,
       type: "profile",
     },
@@ -93,7 +93,7 @@ export default async function CreatorPage({ params }: PageProps) {
             className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" />
-            <span className="truncate">Retour à L&apos;Atelier IA</span>
+            <span className="truncate">Retour à SONGEVIA</span>
           </Link>
           <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
             Profil créateur

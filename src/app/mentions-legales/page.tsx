@@ -4,16 +4,16 @@ import { ArrowLeft, ChevronRight, Scale } from "lucide-react";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Mentions légales — L'Atelier IA",
+  title: "Mentions légales — SONGEVIA",
   description:
-    "Mentions légales de la plateforme communautaire L'Atelier IA (éditée par STRALYKO) : éditeur, hébergement Vercel & Supabase, propriété intellectuelle et signalement.",
+    "Mentions légales de la plateforme communautaire SONGEVIA (éditée par STRALYKO) : éditeur, hébergement Vercel & Supabase, propriété intellectuelle et signalement.",
   alternates: {
     canonical: "/mentions-legales",
   },
   openGraph: {
-    title: "Mentions légales — L'Atelier IA",
+    title: "Mentions légales — SONGEVIA",
     description:
-      "Informations légales, hébergement et procédure de signalement sur L'Atelier IA.",
+      "Informations légales, hébergement et procédure de signalement sur SONGEVIA.",
     url: `${SITE_URL}/mentions-legales`,
     type: "website",
   },
@@ -48,7 +48,7 @@ export default function MentionsLegalesPage() {
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <span>Retour à SONGEVIA</span>
           </Link>
           <Link
             href="/a-propos"
@@ -90,7 +90,7 @@ export default function MentionsLegalesPage() {
               1. Éditeur du site
             </h2>
             <p className="mt-2">
-              Le site <strong>L&apos;Atelier IA</strong> (accessible à l&apos;adresse{" "}
+              Le site <strong>SONGEVIA</strong> (accessible à l&apos;adresse{" "}
               <span className="text-violet-300">{SITE_URL}</span>) est une
               plateforme communautaire indépendante éditée sous le nom éditorial{" "}
               <strong>STRALYKO</strong>.
@@ -149,7 +149,7 @@ export default function MentionsLegalesPage() {
             <p className="mt-2">
               La structure générale du site, le code source, l&apos;interface,
               l&apos;identité visuelle et la marque éditoriale{" "}
-              <strong>STRALYKO / L&apos;Atelier IA</strong> sont protégés par le
+              <strong>STRALYKO / SONGEVIA</strong> sont protégés par le
               droit de la propriété intellectuelle. Toute reproduction ou
               réutilisation non autorisée est interdite.
             </p>

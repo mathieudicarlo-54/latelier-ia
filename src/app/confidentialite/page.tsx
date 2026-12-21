@@ -5,16 +5,16 @@ import PrivacyRequestForm from "@/components/PrivacyRequestForm";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Confidentialité & Cookies (RGPD) — L'Atelier IA",
+  title: "Confidentialité & Cookies (RGPD) — SONGEVIA",
   description:
-    "Politique de confidentialité RGPD et politique cookies de L'Atelier IA (STRALYKO) : données collectées, droits des utilisateurs, suppression autonome du compte en 2 clics et sous-traitants.",
+    "Politique de confidentialité RGPD et politique cookies de SONGEVIA (STRALYKO) : données collectées, droits des utilisateurs, suppression autonome du compte en 2 clics et sous-traitants.",
   alternates: {
     canonical: "/confidentialite",
   },
   openGraph: {
-    title: "Confidentialité & Cookies (RGPD) — L'Atelier IA",
+    title: "Confidentialité & Cookies (RGPD) — SONGEVIA",
     description:
-      "Protection de tes données personnelles, zéro cookie publicitaire et suppression autonome du compte sur L'Atelier IA.",
+      "Protection de tes données personnelles, zéro cookie publicitaire et suppression autonome du compte sur SONGEVIA.",
     url: `${SITE_URL}/confidentialite`,
     type: "website",
   },
@@ -49,7 +49,7 @@ export default function ConfidentialitePage() {
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <span>Retour à SONGEVIA</span>
           </Link>
           <Link
             href="/a-propos"
@@ -94,7 +94,7 @@ export default function ConfidentialitePage() {
             </h2>
             <p className="mt-2">
               Le traitement des données personnelles collectées sur{" "}
-              <strong>L&apos;Atelier IA</strong> est assuré par{" "}
+              <strong>SONGEVIA</strong> est assuré par{" "}
               <strong>STRALYKO</strong> dans le respect du Règlement Général sur la
               Protection des Données (RGPD). Nous collectons uniquement le strict
               nécessaire au fonctionnement de la plateforme :
@@ -200,7 +200,7 @@ export default function ConfidentialitePage() {
               5. Politique Cookies
             </h2>
             <p className="mt-2">
-              L&apos;Atelier IA n&apos;utilise <strong>aucun cookie publicitaire</strong>{" "}
+              SONGEVIA n&apos;utilise <strong>aucun cookie publicitaire</strong>{" "}
               ni aucun traceur de pistage inter-sites. Seuls des éléments strictement
               nécessaires au fonctionnement du service sont utilisés :
             </p>

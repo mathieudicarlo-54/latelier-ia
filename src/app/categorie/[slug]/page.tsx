@@ -28,58 +28,58 @@ const CATEGORY_SEO: Record<
   { title: string; description: string; intro: string }
 > = {
   "jeux-video": {
-    title: "Jeux vidéo créés avec l'IA — L'Atelier IA",
+    title: "Jeux vidéo créés avec l'IA — SONGEVIA",
     description:
       "Découvre des jeux vidéo indépendants, prototypes 3D, jeux web et aventures imaginés par des humains et réalisés avec l'IA en toute transparence.",
     intro:
       "Des jeux vidéo imaginés par des créateurs indépendants et façonnés avec l'IA : prototypes jouables, aventures originales et terrains de jeu 3D, avec carte d'identité de transparence complète.",
   },
   livres: {
-    title: "Livres et récits créés avec l'IA — L'Atelier IA",
+    title: "Livres et récits créés avec l'IA — SONGEVIA",
     description:
-      "Romans, contes illustrés, bandes dessinées et univers littéraires conçus avec l'IA et partagés en toute transparence sur L'Atelier IA.",
+      "Romans, contes illustrés, bandes dessinées et univers littéraires conçus avec l'IA et partagés en toute transparence sur SONGEVIA.",
     intro:
       "Romans, contes illustrés, nouvelles et univers narratifs : découvre comment des auteurs s'appuient sur l'IA pour écrire, illustrer et partager leurs histoires.",
   },
   images: {
-    title: "Images et concepts visuels créés avec l'IA — L'Atelier IA",
+    title: "Images et concepts visuels créés avec l'IA — SONGEVIA",
     description:
       "Séries artistiques, concepts visuels, illustrations et design créés avec l'IA en toute transparence, avec vrais retours humains.",
     intro:
       "Concepts visuels, directions artistiques et séries illustrées : explore les univers graphiques conçus avec l'IA et partage ton regard avec leurs créateurs.",
   },
   musiques: {
-    title: "Musiques créées avec l'IA — L'Atelier IA",
+    title: "Musiques créées avec l'IA — SONGEVIA",
     description:
-      "Écoute des morceaux originaux, bandes originales et ambiances sonores composés avec l'IA et présentés en toute transparence sur L'Atelier IA.",
+      "Écoute des morceaux originaux, bandes originales et ambiances sonores composés avec l'IA et présentés en toute transparence sur SONGEVIA.",
     intro:
       "Morceaux originaux, thèmes de jeux et ambiances sonores : écoute les créations musicales assistées par IA et vote pour celles que tu veux voir évoluer.",
   },
   applications: {
-    title: "Applications et outils créés avec l'IA — L'Atelier IA",
+    title: "Applications et outils créés avec l'IA — SONGEVIA",
     description:
-      "Outils malins, utilitaires, prototypes et applications web conçus avec l'IA par des créateurs indépendants sur L'Atelier IA.",
+      "Outils malins, utilitaires, prototypes et applications web conçus avec l'IA par des créateurs indépendants sur SONGEVIA.",
     intro:
       "Utilitaires du quotidien, outils créatifs et expériences web : teste des applications imaginées par des humains et développées avec l'intelligence artificielle.",
   },
   videos: {
-    title: "Vidéos et courts-métrages créés avec l'IA — L'Atelier IA",
+    title: "Vidéos et courts-métrages créés avec l'IA — SONGEVIA",
     description:
       "Regarde des courts-métrages, animations, bandes-annonces et expériences vidéo réalisées avec l'IA en toute transparence.",
     intro:
       "Courts-métrages, animations et trailers : découvre des projets vidéo conçus avec l'IA et encourage leurs réalisateurs avec de vrais retours humains.",
   },
   "creations-3d": {
-    title: "Créations 3D et modèles STL créés avec l'IA — L'Atelier IA",
+    title: "Créations 3D et modèles STL créés avec l'IA — SONGEVIA",
     description:
-      "Modèles 3D, fichiers STL, figurines, décors et objets pensés pour l'impression 3D, conçus avec l'IA sur L'Atelier IA.",
+      "Modèles 3D, fichiers STL, figurines, décors et objets pensés pour l'impression 3D, conçus avec l'IA sur SONGEVIA.",
     intro:
       "Figurines, décors, objets utiles et modèles STL prêts à imprimer : explore des créations 3D imaginées par des passionnés et générées avec l'IA.",
   },
   "jeux-de-societe": {
-    title: "Jeux de société créés avec l'IA — L'Atelier IA",
+    title: "Jeux de société créés avec l'IA — SONGEVIA",
     description:
-      "Jeux de cartes, plateaux originaux, prototypes imprimables et règles inventées avec l'aide de l'IA sur L'Atelier IA.",
+      "Jeux de cartes, plateaux originaux, prototypes imprimables et règles inventées avec l'aide de l'IA sur SONGEVIA.",
     intro:
       "Jeux de cartes, plateaux et prototypes Print & Play : découvre des jeux de société originaux conçus et illustrés avec l'aide de l'IA.",
   },
@@ -98,7 +98,7 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   if (!isCategoryId(slug)) {
-    return { title: "Catégorie introuvable — L'Atelier IA" };
+    return { title: "Catégorie introuvable — SONGEVIA" };
   }
 
   const seo = CATEGORY_SEO[slug];
@@ -175,7 +175,7 @@ export default async function CategoryPage({ params }: PageProps) {
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <span>Retour à SONGEVIA</span>
           </Link>
 
           <Link

@@ -15,14 +15,14 @@ import { SITE_URL, serializeJsonLd } from "@/lib/site";
 import { CATEGORIES } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Publier sa création & FAQ — L'Atelier IA",
+  title: "Publier sa création & FAQ — SONGEVIA",
   description:
-    "Découvre le concept de L'Atelier IA, la transparence 100 % IA assumée, comment publier gratuitement ta création et toutes les réponses à tes questions.",
+    "Découvre le concept de SONGEVIA, la transparence 100 % IA assumée, comment publier gratuitement ta création et toutes les réponses à tes questions.",
   alternates: {
     canonical: "/a-propos",
   },
   openGraph: {
-    title: "Publier sa création & FAQ — L'Atelier IA",
+    title: "Publier sa création & FAQ — SONGEVIA",
     description:
       "L'idée est humaine. L'IA lui donne vie. Tout savoir pour publier gratuitement tes créations IA et recevoir de vrais retours humains.",
     url: `${SITE_URL}/a-propos`,
@@ -59,14 +59,14 @@ const STEPS = [
 
 const FAQ_ITEMS = [
   {
-    question: "Est-ce gratuit de publier sur L'Atelier IA ?",
+    question: "Est-ce gratuit de publier sur SONGEVIA ?",
     answer:
-      "Oui, la création de compte et la publication de créations sur L'Atelier IA sont entièrement gratuites. Tu peux partager des projets gratuits comme des créations payantes (par exemple un jeu sur itch.io ou un livre).",
+      "Oui, la création de compte et la publication de créations sur SONGEVIA sont entièrement gratuites. Tu peux partager des projets gratuits comme des créations payantes (par exemple un jeu sur itch.io ou un livre).",
   },
   {
     question: "Est-ce que je garde mes droits sur mes créations ?",
     answer:
-      "Oui, totalement. L'Atelier IA est une vitrine de découverte : tu restes responsable et propriétaire de ton projet, de tes liens externes et des médias que tu choisis de présenter.",
+      "Oui, totalement. SONGEVIA est une vitrine de découverte : tu restes responsable et propriétaire de ton projet, de tes liens externes et des médias que tu choisis de présenter.",
   },
   {
     question: "Pourquoi une carte d'identité de transparence ?",
@@ -76,7 +76,7 @@ const FAQ_ITEMS = [
   {
     question: "Quelle est la charte de modération du site ?",
     answer:
-      "L'Atelier IA est un espace strictement tout public : aucune grossièreté, aucun contenu sexuel, violent, haineux ou illégal n'est accepté. Les créations sont validées manuellement avant publication et les commentaires hors charte sont bloqués automatiquement.",
+      "SONGEVIA est un espace strictement tout public : aucune grossièreté, aucun contenu sexuel, violent, haineux ou illégal n'est accepté. Les créations sont validées manuellement avant publication et les commentaires hors charte sont bloqués automatiquement.",
   },
   {
     question: "Puis-je modifier ou supprimer ma création après publication ?",
@@ -144,7 +144,7 @@ export default function AboutPage() {
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <span>Retour à SONGEVIA</span>
           </Link>
 
           <Link
@@ -185,7 +185,7 @@ export default function AboutPage() {
             </span>
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            L&apos;Atelier IA est une vitrine francophone dédiée aux créateurs qui
+            SONGEVIA est une vitrine francophone dédiée aux créateurs qui
             imaginent des jeux vidéo, des livres, des musiques, des applications,
             des vidéos, des modèles 3D ou des jeux de société avec l&apos;aide de
             l&apos;intelligence artificielle. Ici, on assume les outils utilisés et
@@ -287,7 +287,7 @@ export default function AboutPage() {
         {/* Liens catégories */}
         <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
           <h2 className="font-display text-lg font-bold text-white">
-            Les 8 catégories de L&apos;Atelier IA
+            Les 8 catégories de SONGEVIA
           </h2>
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {CATEGORIES.map((cat) => (

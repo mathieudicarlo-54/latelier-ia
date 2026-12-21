@@ -63,7 +63,7 @@ export default function AuroraCanvas({ theme }: AuroraCanvasProps) {
 
       // Base subtle backdrop
       const isDark = theme === "dark";
-      ctx.fillStyle = isDark ? "#070914" : "#f6f8ff";
+      ctx.fillStyle = isDark ? "#090814" : "#f6f8ff";
       ctx.fillRect(0, 0, width, height);
 
       const maxDim = Math.max(width, height);

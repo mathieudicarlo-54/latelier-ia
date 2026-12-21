@@ -344,7 +344,7 @@ export default function CreationDetailClient({
             className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-violet-600 dark:text-slate-200 dark:hover:text-violet-300"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" />
-            <span className="truncate">Retour à L&apos;Atelier IA</span>
+            <span className="truncate">Retour à SONGEVIA</span>
           </Link>
 
           <Link

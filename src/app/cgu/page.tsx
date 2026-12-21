@@ -4,16 +4,16 @@ import { ArrowLeft, ChevronRight, FileText } from "lucide-react";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "CGU & Charte de publication — L'Atelier IA",
+  title: "CGU & Charte de publication — SONGEVIA",
   description:
-    "Conditions Générales d'Utilisation et charte tout public de L'Atelier IA (STRALYKO) : modération, droits d'auteur des créations IA, signalement LCEN et responsabilités.",
+    "Conditions Générales d'Utilisation et charte tout public de SONGEVIA (STRALYKO) : modération, droits d'auteur des créations IA, signalement LCEN et responsabilités.",
   alternates: {
     canonical: "/cgu",
   },
   openGraph: {
-    title: "CGU & Charte de publication — L'Atelier IA",
+    title: "CGU & Charte de publication — SONGEVIA",
     description:
-      "Règles de publication, charte tout public, droits d'auteur et modération sur L'Atelier IA.",
+      "Règles de publication, charte tout public, droits d'auteur et modération sur SONGEVIA.",
     url: `${SITE_URL}/cgu`,
     type: "website",
   },
@@ -48,7 +48,7 @@ export default function CguPage() {
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Retour à L&apos;Atelier IA</span>
+            <span>Retour à SONGEVIA</span>
           </Link>
           <Link
             href="/a-propos"
@@ -90,7 +90,7 @@ export default function CguPage() {
               1. Objet de la plateforme
             </h2>
             <p className="mt-2">
-              <strong>L&apos;Atelier IA</strong> (édité par{" "}
+              <strong>SONGEVIA</strong> (édité par{" "}
               <strong>STRALYKO</strong>) est une vitrine francophone 100 %
               transparente dédiée aux créations imaginées par des humains et
               réalisées avec l&apos;aide de l&apos;intelligence artificielle (jeux
@@ -123,7 +123,7 @@ export default function CguPage() {
               3. Charte de publication &amp; protection des mineurs
             </h2>
             <p className="mt-2">
-              L&apos;Atelier IA est un espace strictement <strong>tout public</strong>,
+              SONGEVIA est un espace strictement <strong>tout public</strong>,
               conçu pour être accessible aux familles et aux plus jeunes. Sont
               strictement interdits dans les créations, pseudos, médias et
               commentaires :
@@ -154,7 +154,7 @@ export default function CguPage() {
             </p>
             <p className="mt-2">
               Le créateur conserve l&apos;intégralité de ses droits sur ses œuvres.
-              En publiant une fiche sur L&apos;Atelier IA, il concède à STRALYKO
+              En publiant une fiche sur SONGEVIA, il concède à STRALYKO
               une licence non exclusive, gratuite et mondiale d&apos;hébergement,
               d&apos;affichage et de promotion sur la plateforme. Cette licence est{" "}
               <strong>révocable à tout moment</strong> par la simple suppression de
@@ -181,7 +181,7 @@ export default function CguPage() {
               6. Limitation de responsabilité
             </h2>
             <p className="mt-2">
-              L&apos;Atelier IA agit en qualité d&apos;hébergeur et de vitrine de
+              SONGEVIA agit en qualité d&apos;hébergeur et de vitrine de
               découverte. STRALYKO ne saurait être tenu responsable du contenu, de
               la disponibilité, de la sécurité ou des conditions commerciales des
               sites et plateformes tiers vers lesquels renvoient les fiches (tels

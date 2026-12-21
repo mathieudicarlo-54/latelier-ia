@@ -53,7 +53,7 @@ export const SEED_PROJECTS: Project[] = [
     pitch:
       "Un morceau original de 3 minutes généré par IA, directement écoutable en un clic pour recueillir vos avis.",
     description:
-      "Premier morceau publié sur L'Atelier IA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l'ambiance complète, puis partage en commentaire ce que t'évoquent le rythme et la mélodie.",
+      "Premier morceau publié sur SONGEVIA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l'ambiance complète, puis partage en commentaire ce que t'évoquent le rythme et la mélodie.",
     ai_tools: ["IA Audio", "Mastering IA"],
     creator_name: "STRALYKO",
     creator_slug: "stralyko",

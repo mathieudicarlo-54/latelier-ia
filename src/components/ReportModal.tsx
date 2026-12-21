@@ -75,7 +75,7 @@ export default function ReportModal({
               Signalement transmis
             </h3>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Merci d&apos;aider à garder L&apos;Atelier IA propre et fiable.
+              Merci d&apos;aider à garder SONGEVIA propre et fiable.
               L&apos;administrateur va vérifier cette fiche.
             </p>
             <button

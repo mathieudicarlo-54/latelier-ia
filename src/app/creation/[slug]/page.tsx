@@ -34,20 +34,20 @@ export async function generateMetadata({
   const result = await getProjectBySlug(slug);
   if (!result) {
     return {
-      title: "Création introuvable — L'Atelier IA",
+      title: "Création introuvable — SONGEVIA",
     };
   }
 
   const { project } = result;
   const cat = CATEGORY_MAP[project.category];
   return {
-    title: `${project.title} (${cat.label}) — L'Atelier IA`,
+    title: `${project.title} (${cat.label}) — SONGEVIA`,
     description: project.pitch,
     alternates: {
       canonical: `/creation/${project.slug}`,
     },
     openGraph: {
-      title: `${project.title} — L'Atelier IA`,
+      title: `${project.title} — SONGEVIA`,
       description: project.pitch,
       url: `${SITE_URL}/creation/${project.slug}`,
       type: "article",

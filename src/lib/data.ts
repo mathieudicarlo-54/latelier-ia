@@ -90,7 +90,7 @@ export async function getCreatorBySlug(
     const knownBio =
       slug === "stralyko"
         ? SEED_CREATORS.stralyko.bio
-        : "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.";
+        : "Créateur sur SONGEVIA : des idées humaines qui prennent vie grâce à l'IA.";
     return {
       profile: {
         slug,
@@ -110,7 +110,7 @@ export async function getCreatorBySlug(
     profile: known || {
       slug,
       name: creatorProjects[0]?.creator_name || slug,
-      bio: "Créateur sur L'Atelier IA : des idées humaines qui prennent vie grâce à l'IA.",
+      bio: "Créateur sur SONGEVIA : des idées humaines qui prennent vie grâce à l'IA.",
     },
     projects: creatorProjects,
   };

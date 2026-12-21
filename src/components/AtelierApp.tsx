@@ -1085,14 +1085,14 @@ export default function AtelierApp() {
   const adminBadgeCount = pendingCount + openReportsCount + openPrivacyCount + openStorageCleanupCount;
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#090814] dark:text-slate-100">
       {showConfirmedBanner && (
         <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
           <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-emerald-400/30 dark:bg-[#0d1226]/95">
             <span className="mt-0.5 text-lg" aria-hidden>✅</span>
             <div className="flex-1 text-sm">
               <p className="font-semibold text-emerald-700 dark:text-emerald-300">Compte confirmé !</p>
-              <p className="text-slate-600 dark:text-slate-300">Bienvenue sur L&apos;Atelier IA, tu es bien connecté.</p>
+              <p className="text-slate-600 dark:text-slate-300">Bienvenue sur SONGEVIA, tu es bien connecté.</p>
             </div>
             <button type="button" onClick={() => setShowConfirmedBanner(false)} aria-label="Fermer" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
               <X className="h-4 w-4" />
@@ -1112,25 +1112,20 @@ export default function AtelierApp() {
         </div>
       )}
       {/* Sticky Glass Header — 100% responsive mobile (375px) + desktop */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white dark:border-white/10 dark:bg-[#070914] md:bg-white/85 md:backdrop-blur-xl md:dark:bg-[#070914]/85">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white dark:border-white/10 dark:bg-[#090814] md:bg-white/85 md:backdrop-blur-xl md:dark:bg-[#090814]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           {/* Brand */}
           <button
             type="button"
             onClick={() => selectTab("explore")}
-            className="flex min-w-0 items-center gap-2.5 text-left"
+            aria-label="SONGEVIA — Retour à l'accueil"
+            className="flex min-w-0 shrink-0 items-center gap-2 text-left transition hover:opacity-95"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-md">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <span className="block truncate font-display text-base font-bold leading-none tracking-tight text-slate-900 dark:text-white sm:text-lg">
-                L&apos;Atelier IA
-              </span>
-              <span className="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">
-                Vitrine 100 % IA
-              </span>
-            </div>
+            <img
+              src="/brand/songevia-horizontal.svg"
+              alt="SONGEVIA"
+              className="h-9 w-auto rounded-lg bg-[#090814] px-1.5 py-0.5 dark:bg-transparent dark:p-0 sm:h-11"
+            />
           </button>
 
           {/* Desktop Center Nav (md+) */}
@@ -1381,34 +1376,33 @@ export default function AtelierApp() {
           </div>
 
           <div className="relative mx-auto max-w-7xl px-4 py-12 text-center sm:px-6 sm:py-20">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-300/70 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm md:backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-violet-300/60 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm md:backdrop-blur-md dark:border-violet-400/25 dark:bg-[#13102a]/80 dark:text-slate-100">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
               <span className="truncate">
-                Transparence 100 % IA · 8 catégories
+                SONGEVIA · Transparence 100 % IA · 8 catégories
               </span>
             </div>
 
             <h1 className="mx-auto mt-5 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-6xl">
               L&apos;idée est humaine.{" "}
-              <span className="bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-sky-300 bg-clip-text text-transparent">
                 L&apos;IA lui donne vie.
               </span>
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-              Découvre des jeux vidéo, livres, images, musiques, applications,
-              vidéos, créations 3D et jeux de société conçus avec l&apos;IA — en
-              toute transparence — et donne de vrais retours humains aux
-              créateurs.
+              Vous l&apos;avez imaginé. L&apos;IA vous a aidé à le créer.{" "}
+              <span className="font-semibold text-slate-900 dark:text-white">SONGEVIA</span>{" "}
+              vous permet de le partager.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => selectTab("submit")}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
+                className="inline-flex items-center gap-2 rounded-full border border-amber-300/25 bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
               >
-                <PlusCircle className="h-4 w-4" />
+                <PlusCircle className="h-4 w-4 text-amber-300" />
                 Proposer ma création
               </button>
               <a
@@ -1687,13 +1681,17 @@ export default function AtelierApp() {
       <footer className="mt-12 border-t border-slate-200/70 py-10 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
         <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6">
           <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
-            <div>
+            <div className="flex flex-col items-center sm:items-start">
+              <img
+                src="/brand/songevia-horizontal.svg"
+                alt="SONGEVIA"
+                className="mb-2 h-8 w-auto rounded-md bg-[#090814] px-1.5 py-0.5 dark:bg-transparent dark:p-0"
+              />
               <p className="font-display text-sm font-semibold text-slate-700 dark:text-slate-200">
-                L&apos;Atelier IA — L&apos;idée est humaine. L&apos;IA lui donne vie.
+                L&apos;idée est humaine. L&apos;IA lui donne vie.
               </p>
               <p className="mt-1">
-                Vitrine 100 % transparente dédiée aux créateurs et aux vrais retours
-                humains.
+                Vous l&apos;avez imaginé. L&apos;IA vous a aidé à le créer. SONGEVIA vous permet de le partager.
               </p>
             </div>
             <Link
@@ -1705,7 +1703,7 @@ export default function AtelierApp() {
           </div>
 
           <nav
-            aria-label="Catégories de L'Atelier IA"
+            aria-label="Catégories de SONGEVIA"
             className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-200/60 pt-5 dark:border-white/10 sm:justify-start"
           >
             {CATEGORIES.map((cat) => (
@@ -1720,7 +1718,7 @@ export default function AtelierApp() {
           </nav>
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-slate-200/60 pt-5 text-[11px] dark:border-white/10 sm:justify-between">
-            <span>© {new Date().getFullYear()} STRALYKO — L&apos;Atelier IA</span>
+            <span>© {new Date().getFullYear()} STRALYKO — SONGEVIA</span>
             <nav aria-label="Informations légales" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
               <Link
                 href="/mentions-legales"
