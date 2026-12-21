@@ -67,5 +67,6 @@ export function checkContentCharter(text: string): { ok: boolean; reason?: strin
 export function friendlyCommentError(message: string | undefined | null): string {
   if (!message) return "Impossible d'envoyer le commentaire pour le moment.";
   if (/charte/i.test(message)) return CHARTER_BLOCK_MESSAGE;
+  if (/bloqu.* par la mod/i.test(message)) return message;
   return "Impossible d'envoyer le commentaire : " + message;
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Flag, Pencil, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { Ban, Check, Clock, Flag, MessageSquare, Pencil, Search, ShieldCheck, Sparkles, Trash2, UserCheck, X } from "lucide-react";
+import { useMemo } from "react";
 import {
   CATEGORY_MAP,
   type Project,
   type ProjectStatus,
   type ReportItem,
+  type CommentItem,
+  type AdminProfile,
 } from "@/lib/types";
 import ProjectCover from "./ProjectCover";
 import EditProjectModal from "./EditProjectModal";
@@ -21,6 +24,18 @@ interface AdminPanelProps {
   onResolveReport: (reportId: string) => Promise<void>;
   onUpdateProject: (projectId: string, updates: Partial<Project>) => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
+  comments: CommentItem[];
+  profiles: AdminProfile[];
+  onDeleteComment: (commentId: string) => Promise<void>;
+  onToggleBanUser: (userId: string, nextBanned: boolean) => Promise<void>;
+}
+
+function formatDate(iso: string) {
+  try {
+    return new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return iso;
+  }
 }
 
 export default function AdminPanel({
@@ -30,7 +45,66 @@ export default function AdminPanel({
   onResolveReport,
   onUpdateProject,
   onDeleteProject,
+  comments,
+  profiles,
+  onDeleteComment,
+  onToggleBanUser,
 }: AdminPanelProps) {
+  const [commentQuery, setCommentQuery] = useState("");
+  const [commentLimit, setCommentLimit] = useState(30);
+  const [confirmCommentId, setConfirmCommentId] = useState<string | null>(null);
+  const [confirmBanId, setConfirmBanId] = useState<string | null>(null);
+  const [modBusy, setModBusy] = useState<string | null>(null);
+  const [modError, setModError] = useState<string | null>(null);
+
+  const profileMap = useMemo(() => {
+    const m: Record<string, AdminProfile> = {};
+    for (const p of profiles) m[p.id] = p;
+    return m;
+  }, [profiles]);
+  const projectMap = useMemo(() => {
+    const m: Record<string, Project> = {};
+    for (const p of projects) m[p.id] = p;
+    return m;
+  }, [projects]);
+  const bannedProfiles = profiles.filter((p) => p.banned);
+
+  const filteredComments = useMemo(() => {
+    const q = commentQuery.trim().toLowerCase();
+    const sorted = [...comments].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    if (!q) return sorted;
+    return sorted.filter((c) => {
+      const prof = c.user_id ? profileMap[c.user_id] : undefined;
+      const proj = projectMap[c.project_id];
+      return [c.content, c.author_name, prof?.display_name ?? "", proj?.title ?? ""].some((v) => v.toLowerCase().includes(q));
+    });
+  }, [comments, commentQuery, profileMap, projectMap]);
+
+  const runDeleteComment = async (id: string) => {
+    setModBusy(id);
+    setModError(null);
+    try {
+      await onDeleteComment(id);
+      setConfirmCommentId(null);
+    } catch (err) {
+      setModError(err instanceof Error ? err.message : "Suppression impossible.");
+    } finally {
+      setModBusy(null);
+    }
+  };
+
+  const runToggleBan = async (userId: string, next: boolean) => {
+    setModBusy(userId);
+    setModError(null);
+    try {
+      await onToggleBanUser(userId, next);
+      setConfirmBanId(null);
+    } catch (err) {
+      setModError(err instanceof Error ? err.message : "Action impossible.");
+    } finally {
+      setModBusy(null);
+    }
+  };
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -308,6 +382,141 @@ export default function AdminPanel({
       {actionError && (
         <p role="alert" className="mt-4 rounded-xl bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{actionError}</p>
       )}
+
+
+      {/* Commentaires récents & profils */}
+      <section className="mt-10 rounded-3xl border border-slate-200/80 bg-white/85 p-5 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/75 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-white">
+            <MessageSquare className="h-5 w-5 text-violet-500" />
+            Commentaires récents & profils ({comments.length})
+          </h3>
+          <label className="relative block sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={commentQuery}
+              onChange={(e) => setCommentQuery(e.target.value)}
+              placeholder="Rechercher (texte, pseudo, création)"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-700 outline-none focus:border-violet-400 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+            />
+          </label>
+        </div>
+
+        {/* Comptes bloqués */}
+        <div className="mt-4 rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <Ban className="h-3.5 w-3.5" />
+            Comptes bloqués ({bannedProfiles.length})
+          </p>
+          {bannedProfiles.length === 0 ? (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Aucun compte bloqué.</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {bannedProfiles.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 dark:bg-slate-900/60">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{p.display_name}</span>
+                  <button
+                    type="button"
+                    disabled={modBusy === p.id}
+                    onClick={() => runToggleBan(p.id, false)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    <UserCheck className="h-3 w-3" />
+                    {modBusy === p.id ? "..." : "Débloquer"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {modError && (
+          <p role="alert" className="mt-3 rounded-xl bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{modError}</p>
+        )}
+
+        {filteredComments.length === 0 ? (
+          <p className="mt-4 text-center text-sm text-slate-500 dark:text-slate-400">Aucun commentaire.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {filteredComments.slice(0, commentLimit).map((c) => {
+              const proj = projectMap[c.project_id];
+              const prof = c.user_id ? profileMap[c.user_id] : undefined;
+              const canBan = Boolean(c.user_id && prof && prof.role !== "admin");
+              return (
+                <li key={c.id} className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 dark:border-white/10 dark:bg-slate-900/70">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    {proj ? (
+                      <a href={"/creation/" + proj.slug} className="font-semibold text-violet-600 hover:underline dark:text-violet-300">
+                        {proj.title}
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-slate-400">Création supprimée</span>
+                    )}
+                    <span className="text-slate-400">· {formatDate(c.created_at)}</span>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-200">{c.content}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{c.author_name}</span>
+                    {c.user_id ? (
+                      <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                        Compte : {prof?.display_name ?? "inconnu"}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">Invité</span>
+                    )}
+                    {prof?.role === "admin" && (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Admin</span>
+                    )}
+                    {prof?.banned && (
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">Bloqué</span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {confirmCommentId === c.id ? (
+                      <>
+                        <button type="button" disabled={modBusy === c.id} onClick={() => runDeleteComment(c.id)} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
+                          <Trash2 className="h-3 w-3" />{modBusy === c.id ? "Suppression..." : "Confirmer"}
+                        </button>
+                        <button type="button" onClick={() => setConfirmCommentId(null)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300">Annuler</button>
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmCommentId(c.id)} className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400">
+                        <Trash2 className="h-3 w-3" />Supprimer
+                      </button>
+                    )}
+                    {canBan && prof && (
+                      prof.banned ? (
+                        <button type="button" disabled={modBusy === prof.id} onClick={() => runToggleBan(prof.id, false)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">
+                          <UserCheck className="h-3 w-3" />Débloquer
+                        </button>
+                      ) : confirmBanId === c.id ? (
+                        <>
+                          <button type="button" disabled={modBusy === prof.id} onClick={() => runToggleBan(prof.id, true)} className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
+                            <Ban className="h-3 w-3" />{modBusy === prof.id ? "..." : "Confirmer le blocage"}
+                          </button>
+                          <button type="button" onClick={() => setConfirmBanId(null)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300">Annuler</button>
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => setConfirmBanId(c.id)} className="inline-flex items-center gap-1 rounded-lg border border-rose-600/50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-500/10 dark:text-rose-400">
+                          <Ban className="h-3 w-3" />Bloquer le profil
+                        </button>
+                      )
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {filteredComments.length > commentLimit && (
+          <div className="mt-4 text-center">
+            <button type="button" onClick={() => setCommentLimit((n) => n + 30)} className="rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300">
+              Voir plus de commentaires
+            </button>
+          </div>
+        )}
+      </section>
 
       {editingProject && (
         <EditProjectModal

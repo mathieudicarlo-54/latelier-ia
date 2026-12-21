@@ -19,6 +19,9 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists banned boolean not null default false;
+alter table public.profiles add column if not exists banned_reason text;
+
 -- Creation automatique du profil 'creator' lors de chaque inscription
 create or replace function public.handle_new_user()
 returns trigger
@@ -56,6 +59,21 @@ as $$
     select 1 from public.profiles
     where id = auth.uid()
       and role = 'admin'
+  );
+$$;
+
+-- Fonction securisee : l'utilisateur connecte est-il bloque par la moderation ?
+create or replace function public.is_banned()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid()
+      and banned = true
   );
 $$;
 
@@ -312,6 +330,8 @@ create table if not exists public.comments (
   created_at timestamptz not null default now()
 );
 
+alter table public.comments add column if not exists user_id uuid references auth.users(id) on delete set null;
+
 create index if not exists idx_comments_project_created on public.comments (project_id, created_at desc);
 
 -- 7. Table des signalements (moderation)
@@ -346,7 +366,14 @@ create policy "profiles_update_self_no_role_change"
   with check (
     auth.uid() = id
     and role = (select p.role from public.profiles p where p.id = auth.uid())
+    and banned = (select p.banned from public.profiles p where p.id = auth.uid())
   );
+
+drop policy if exists "profiles_update_admin" on public.profiles;
+create policy "profiles_update_admin"
+  on public.profiles for update to authenticated
+  using (public.is_admin() and role <> 'admin')
+  with check (public.is_admin() and role <> 'admin');
 
 -- Projects policies
 drop policy if exists "projects_select_public_or_owner_or_admin" on public.projects;
@@ -361,14 +388,15 @@ create policy "projects_insert_authenticated_pending"
     auth.uid() = creator_id
     and status = 'pending'
     and featured = false
+    and not public.is_banned()
   );
 
 drop policy if exists "projects_update_admin_only" on public.projects;
 drop policy if exists "projects_update_owner_or_admin" on public.projects;
 create policy "projects_update_owner_or_admin"
   on public.projects for update to authenticated
-  using (auth.uid() = creator_id or public.is_admin())
-  with check (auth.uid() = creator_id or public.is_admin());
+  using ((auth.uid() = creator_id and not public.is_banned()) or public.is_admin())
+  with check ((auth.uid() = creator_id and not public.is_banned()) or public.is_admin());
 
 drop policy if exists "projects_delete_admin_only" on public.projects;
 drop policy if exists "projects_delete_owner_or_admin" on public.projects;
@@ -462,6 +490,11 @@ create policy "comments_insert_guest"
     exists (
       select 1 from public.projects p
       where p.id = project_id and p.status = 'approved'
+    )
+    and not public.is_banned()
+    and (
+      (auth.uid() is null and user_id is null)
+      or (auth.uid() is not null and (user_id is null or user_id = auth.uid()))
     )
   );
 

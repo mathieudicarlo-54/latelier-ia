@@ -191,6 +191,15 @@ export interface CommentItem {
   author_name: string;
   content: string;
   created_at: string;
+  user_id?: string | null;
+}
+
+export interface AdminProfile {
+  id: string;
+  display_name: string;
+  role: "creator" | "admin";
+  banned: boolean;
+  created_at: string;
 }
 
 export interface ReportItem {
@@ -214,6 +223,7 @@ export interface AppUser {
   email: string;
   name: string;
   isAdmin: boolean;
+  isBanned?: boolean;
 }
 
 export function getTotalCriteriaVotes(p: Project): number {

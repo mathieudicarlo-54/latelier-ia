@@ -79,6 +79,7 @@ export default function CreationDetailClient({
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isBanned, setIsBanned] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const router = useRouter();
   const canManage = isAdmin || Boolean(currentUserId && project.creator_id && project.creator_id === currentUserId);
@@ -109,15 +110,15 @@ export default function CreationDetailClient({
     const check = async () => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) {
-        if (!cancelled) { setIsAdmin(false); setCurrentUserId(null); }
+        if (!cancelled) { setIsAdmin(false); setCurrentUserId(null); setIsBanned(false); }
         return;
       }
       const { data: profile } = await supabase
         .from("profiles")
-        .select("role")
+        .select("role, banned")
         .eq("id", data.user.id)
         .maybeSingle();
-      if (!cancelled) { setIsAdmin(profile?.role === "admin"); setCurrentUserId(data.user.id); }
+      if (!cancelled) { setIsAdmin(profile?.role === "admin"); setCurrentUserId(data.user.id); setIsBanned(profile?.banned === true); }
     };
     check();
     const { data: sub } = supabase.auth.onAuthStateChange(() => {
@@ -224,6 +225,12 @@ export default function CreationDetailClient({
       return;
     }
 
+    if (isBanned) {
+      setFeedbackIsError(true);
+      setFeedback("Ton compte a été bloqué par la modération.");
+      return;
+    }
+
     const charterCheck = checkContentCharter(authorName + "\n" + trimmed);
     if (!charterCheck.ok) {
       setFeedbackIsError(true);
@@ -244,6 +251,7 @@ export default function CreationDetailClient({
             project_id: project.id,
             author_name: finalAuthor,
             content: trimmed,
+            ...(currentUserId ? { user_id: currentUserId } : {}),
           })
           .select()
           .single();

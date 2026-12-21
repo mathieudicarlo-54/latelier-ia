@@ -24,6 +24,7 @@ import {
   compareRanking,
   slugify,
   type AppUser,
+  type AdminProfile,
   type CategoryId,
   type CommentItem,
   type Project,
@@ -50,6 +51,8 @@ import AdminPanel from "./AdminPanel";
 type ActiveTab = "explore" | "submit" | "admin";
 
 const THEME_STORAGE_KEY = "atelier-ia-theme";
+
+const BANNED_MESSAGE = "Ton compte a été bloqué par la modération.";
 
 export default function AtelierApp() {
   const demoMode = !isSupabaseConfigured();
@@ -78,6 +81,7 @@ export default function AtelierApp() {
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
 
   const [user, setUser] = useState<AppUser | null>(null);
+  const [adminProfiles, setAdminProfiles] = useState<AdminProfile[]>([]);
   const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [showDeletedBanner, setShowDeletedBanner] = useState(false);
@@ -141,7 +145,7 @@ export default function AtelierApp() {
       if (!u) return null;
       const { data: profile } = await supabase
         .from("profiles")
-        .select("role, display_name")
+        .select("role, display_name, banned")
         .eq("id", u.id)
         .maybeSingle();
 
@@ -155,6 +159,7 @@ export default function AtelierApp() {
         email: u.email || "",
         name: profile?.display_name || fallbackName,
         isAdmin: profile?.role === "admin",
+        isBanned: profile?.banned === true,
       };
     };
 
@@ -182,8 +187,14 @@ export default function AtelierApp() {
             .select("*")
             .order("created_at", { ascending: false });
           setReports((repData as ReportItem[]) || []);
+          const { data: profData } = await supabase
+            .from("profiles")
+            .select("id, display_name, role, banned, created_at")
+            .order("created_at", { ascending: false });
+          setAdminProfiles((profData as AdminProfile[]) || []);
         } else {
           setReports([]);
+          setAdminProfiles([]);
         }
       } finally {
         setLoadingData(false);
@@ -351,6 +362,7 @@ export default function AtelierApp() {
     authorName: string,
     content: string
   ) => {
+    if (user?.isBanned) throw new Error(BANNED_MESSAGE);
     const supabase = getSupabaseClient();
     if (supabase) {
       const { data, error } = await supabase
@@ -359,6 +371,7 @@ export default function AtelierApp() {
           project_id: projectId,
           author_name: authorName,
           content,
+          ...(user ? { user_id: user.id } : {}),
         })
         .select()
         .single();
@@ -394,6 +407,20 @@ export default function AtelierApp() {
       }
     }
     setComments((prev) => prev.filter((c) => c.id !== commentId));
+  };
+
+  // Blocage / deblocage d'un compte (admin uniquement)
+  const handleToggleBanUser = async (userId: string, nextBanned: boolean) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error("Base de données indisponible.");
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ banned: nextBanned, banned_reason: nextBanned ? "Moderation commentaires" : null })
+      .eq("id", userId)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) throw new Error("Modification refusée (compte admin ou droits insuffisants).");
+    setAdminProfiles((prev) => prev.map((p) => (p.id === userId ? { ...p, banned: nextBanned } : p)));
   };
 
   // Report handler
@@ -441,6 +468,7 @@ export default function AtelierApp() {
 
   // Creator submission handler
   const handleSubmitProject = async (payload: NewProjectPayload) => {
+    if (user?.isBanned) throw new Error(BANNED_MESSAGE);
     const supabase = getSupabaseClient();
     let coverUrl: string | null = payload.cover_url || null;
     let audioUrl: string | null = null;
@@ -1229,6 +1257,10 @@ export default function AtelierApp() {
             onResolveReport={handleResolveReport}
             onUpdateProject={handleUpdateProject}
             onDeleteProject={handleDeleteProject}
+            comments={comments}
+            profiles={adminProfiles}
+            onDeleteComment={handleDeleteComment}
+            onToggleBanUser={handleToggleBanUser}
           />
         )}
       </main>
