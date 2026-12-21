@@ -191,9 +191,9 @@ export default function ProjectModal({
               coverUrl={project.cover_url}
               coverVariant={project.cover_variant}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
+            <div className="pointer-events-none absolute z-20 inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
 
-            <div className="absolute bottom-4 left-5 right-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="absolute z-20 bottom-4 left-5 right-5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   style={{ backgroundColor: cat.color }}
