@@ -14,11 +14,14 @@ import {
   Sparkles,
   Star,
   Sun,
+  Trophy,
   X,
 } from "lucide-react";
 import {
   CATEGORIES,
   getTotalCriteriaVotes,
+  getTotalScore,
+  compareRanking,
   slugify,
   type AppUser,
   type CategoryId,
@@ -55,7 +58,7 @@ export default function AtelierApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("explore");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | "all">("all");
-  const [sortMode, setSortMode] = useState<SortMode>("recent");
+  const [sortMode, setSortMode] = useState<SortMode>("ranking");
   const [searchQuery, setSearchQuery] = useState("");
   const [showDemoBanner, setShowDemoBanner] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -250,6 +253,7 @@ export default function AtelierApp() {
         );
       })
       .sort((a, b) => {
+        if (sortMode === "ranking") return compareRanking(a, b);
         if (sortMode === "want_more") {
           return (b.want_more_count || 0) - (a.want_more_count || 0);
         }
@@ -264,6 +268,21 @@ export default function AtelierApp() {
         );
       });
   }, [approvedProjects, selectedCategory, searchQuery, sortMode]);
+
+  const rankMap = useMemo(() => {
+    const m: Record<string, number> = {};
+    [...approvedProjects].sort(compareRanking).forEach((p, i) => {
+      m[p.id] = i + 1;
+    });
+    return m;
+  }, [approvedProjects]);
+
+  const rankFor = (p: (typeof approvedProjects)[number]) => {
+    const r = rankMap[p.id];
+    if (!r) return undefined;
+    if (sortMode === "ranking") return r;
+    return r <= 3 && getTotalScore(p) > 0 ? r : undefined;
+  };
 
   const pendingCount = useMemo(
     () => projects.filter((p) => p.status === "pending").length,
@@ -1028,6 +1047,8 @@ export default function AtelierApp() {
                         votedKeys={votedKeys}
                         onCastVote={handleCastVote}
                         onSelect={(p) => setSelectedProjectId(p.id)}
+                        rank={rankFor(project)}
+                        totalVotes={getTotalScore(project)}
                       />
                     ))}
                   </div>
@@ -1101,6 +1122,7 @@ export default function AtelierApp() {
                 <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5 sm:rounded-full">
                   {(
                     [
+                      { id: "ranking", label: "Classement" },
                       { id: "recent", label: "Nouveautés" },
                       { id: "want_more", label: "Plus attendus" },
                       { id: "favorite", label: "Coups de cœur" },
@@ -1117,6 +1139,7 @@ export default function AtelierApp() {
                           : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                       }`}
                     >
+                      {s.id === "ranking" && <Trophy className="h-3.5 w-3.5" />}
                       {s.label}
                     </button>
                   ))}
@@ -1164,6 +1187,8 @@ export default function AtelierApp() {
                     votedKeys={votedKeys}
                     onCastVote={handleCastVote}
                     onSelect={(p) => setSelectedProjectId(p.id)}
+                    rank={rankFor(project)}
+                    totalVotes={getTotalScore(project)}
                   />
                 ))}
               </div>

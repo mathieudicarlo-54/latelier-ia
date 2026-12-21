@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Heart, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowUpRight, Heart, MessageCircle, Sparkles, Trophy } from "lucide-react";
 import {
   CATEGORY_MAP,
   getTotalCriteriaVotes,
@@ -18,7 +18,15 @@ interface ProjectCardProps {
   votedKeys: string[];
   onCastVote: (projectId: string, voteType: VoteType) => void;
   onSelect: (project: Project) => void;
+  rank?: number;
+  totalVotes?: number;
 }
+
+const RANK_STYLES: Record<number, string> = {
+  1: "border-amber-200/60 bg-amber-400 text-slate-950",
+  2: "border-slate-100/60 bg-slate-300 text-slate-900",
+  3: "border-orange-200/60 bg-orange-500 text-white",
+};
 
 export default function ProjectCard({
   project,
@@ -26,6 +34,8 @@ export default function ProjectCard({
   votedKeys,
   onCastVote,
   onSelect,
+  rank,
+  totalVotes: rankVotes,
 }: ProjectCardProps) {
   const cat = CATEGORY_MAP[project.category];
   const hasWantMore = votedKeys.includes(makeVoteKey(project.id, "want_more"));
@@ -62,8 +72,23 @@ export default function ProjectCard({
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
 
+        {rank !== undefined && (
+          <div
+            className={`absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold shadow-sm backdrop-blur-sm ${
+              RANK_STYLES[rank] || "border-white/20 bg-black/55 text-white"
+            }`}
+            title={`Classement : #${rank} — ${rankVotes ?? 0} vote${(rankVotes ?? 0) > 1 ? "s" : ""}`}
+          >
+            {rank <= 3 && <Trophy className="h-3 w-3" />}
+            <span>#{rank}</span>
+            <span className="font-medium opacity-80">
+              · {rankVotes ?? 0} vote{(rankVotes ?? 0) > 1 ? "s" : ""}
+            </span>
+          </div>
+        )}
+
         {/* Top Badges */}
-        <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+        <div className={`absolute left-3 top-3 flex flex-wrap items-center gap-1.5 ${rank !== undefined ? "right-28" : "right-3"}`}>
           <span
             style={{ backgroundColor: cat.color }}
             className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white shadow-sm"

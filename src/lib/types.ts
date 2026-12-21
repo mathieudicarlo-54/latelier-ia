@@ -10,7 +10,7 @@ export type CategoryId =
 
 export type ProjectStatus = "pending" | "approved" | "rejected";
 
-export type SortMode = "recent" | "want_more" | "favorite" | "top_rated";
+export type SortMode = "ranking" | "recent" | "want_more" | "favorite" | "top_rated";
 
 export type VoteType =
   | "originality"
@@ -224,6 +224,18 @@ export function getTotalCriteriaVotes(p: Project): number {
     (p.votes_potential || 0) +
     (p.votes_technical || 0)
   );
+}
+
+export function getTotalScore(p: Project): number {
+  return (p.want_more_count || 0) + getTotalCriteriaVotes(p);
+}
+
+export function compareRanking(a: Project, b: Project): number {
+  const d = getTotalScore(b) - getTotalScore(a);
+  if (d !== 0) return d;
+  const w = (b.want_more_count || 0) - (a.want_more_count || 0);
+  if (w !== 0) return w;
+  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
 }
 
 export function slugify(value: string): string {
