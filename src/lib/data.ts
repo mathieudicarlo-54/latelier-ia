@@ -30,9 +30,15 @@ export async function getAllApprovedProjects(): Promise<Project[]> {
   return SEED_PROJECTS.filter((p) => p.status === "approved");
 }
 
+export const DETAIL_COMMENTS_PAGE_SIZE = 20;
+
 export async function getProjectBySlug(
   slug: string
-): Promise<{ project: Project; comments: CommentItem[] } | null> {
+): Promise<{
+  project: Project;
+  comments: CommentItem[];
+  totalComments: number;
+} | null> {
   const supabase = getServerSupabase();
   if (supabase) {
     const { data: project, error } = await supabase
@@ -46,16 +52,18 @@ export async function getProjectBySlug(
       return null;
     }
 
-    const { data: comments } = await supabase
+    const { data: comments, count } = await supabase
       .from("comments")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("project_id", project.id)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .range(0, DETAIL_COMMENTS_PAGE_SIZE - 1);
 
+    const rows = (comments as CommentItem[]) || [];
     return {
       project: project as Project,
-      comments: (comments as CommentItem[]) || [],
+      comments: rows,
+      totalComments: typeof count === "number" ? count : rows.length,
     };
   }
 
@@ -63,9 +71,11 @@ export async function getProjectBySlug(
     (p) => p.slug === slug && p.status === "approved"
   );
   if (!local) return null;
+  const allLocal = SEED_COMMENTS.filter((c) => c.project_id === local.id);
   return {
     project: local,
-    comments: SEED_COMMENTS.filter((c) => c.project_id === local.id),
+    comments: allLocal.slice(0, DETAIL_COMMENTS_PAGE_SIZE),
+    totalComments: allLocal.length,
   };
 }
 

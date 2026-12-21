@@ -57,7 +57,18 @@ const THEME_STORAGE_KEY = "atelier-ia-theme";
 const BANNED_MESSAGE = "Ton compte a été bloqué par la modération.";
 const GALLERY_PAGE_SIZE = 12;
 const COMMENTS_PAGE_SIZE = 10;
-const PROJECTS_FETCH_LIMIT = 500;
+
+function sanitizeOrFilter(raw: string): string {
+  return raw.replace(/[,()*%\\]/g, " ").trim().replace(/\s+/g, " ");
+}
+
+function isMissingTotalVotesColumn(err: { message?: string; code?: string } | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === "42703" ||
+    (err.message || "").toLowerCase().includes("total_votes")
+  );
+}
 
 export default function AtelierApp() {
   const demoMode = !isSupabaseConfigured();
@@ -114,9 +125,195 @@ export default function AtelierApp() {
   }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(!demoMode);
+  const [loadingMoreGallery, setLoadingMoreGallery] = useState(false);
+  const [galleryProjects, setGalleryProjects] = useState<Project[]>([]);
+  const [galleryTotal, setGalleryTotal] = useState<number>(0);
+  const [weeklyProjects, setWeeklyProjects] = useState<Project[]>([]);
+  const [adminProjects, setAdminProjects] = useState<Project[]>([]);
+  const [serverCategoryCounts, setServerCategoryCounts] = useState<Record<string, number>>({});
+  const [topRankMap, setTopRankMap] = useState<Record<string, number>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [commentsHasMore, setCommentsHasMore] = useState<Record<string, boolean>>({});
   const [galleryLimit, setGalleryLimit] = useState(GALLERY_PAGE_SIZE);
+  const totalVotesAvailableRef = useRef(true);
+  const galleryRequestIdRef = useRef(0);
+
+  const patchProjectInLists = (projectId: string, updater: (p: Project) => Project) => {
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? updater(p) : p)));
+    setGalleryProjects((prev) => prev.map((p) => (p.id === projectId ? updater(p) : p)));
+    setWeeklyProjects((prev) => prev.map((p) => (p.id === projectId ? updater(p) : p)));
+    setAdminProjects((prev) => prev.map((p) => (p.id === projectId ? updater(p) : p)));
+  };
+
+  const removeProjectFromLists = (projectId: string) => {
+    removeProjectFromLists(projectId);
+    if (!demoMode) {
+      void fetchGalleryMetadata();
+      void fetchTopRankedIds();
+    }
+    setGalleryProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setWeeklyProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setAdminProjects((prev) => prev.filter((p) => p.id !== projectId));
+  };
+
+  const fetchCommentCountsForIds = async (projectIds: string[]) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || projectIds.length === 0) return;
+    const { data: countRows } = await supabase
+      .from("comments")
+      .select("project_id")
+      .in("project_id", projectIds)
+      .limit(5000);
+    const next: Record<string, number> = {};
+    for (const id of projectIds) next[id] = 0;
+    for (const row of (countRows as { project_id: string }[]) || []) {
+      next[row.project_id] = (next[row.project_id] || 0) + 1;
+    }
+    setCommentCounts((prev) => ({ ...prev, ...next }));
+  };
+
+  const fetchTopRankedIds = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const run = async (useTotalVotes: boolean) =>
+      supabase
+        .from("projects")
+        .select(
+          "id, votes_originality, votes_execution, votes_favorite, votes_potential, votes_technical, want_more_count"
+        )
+        .eq("status", "approved")
+        .order(useTotalVotes ? "total_votes" : "want_more_count", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(3);
+
+    let res = await run(totalVotesAvailableRef.current);
+    if (res.error && totalVotesAvailableRef.current && isMissingTotalVotesColumn(res.error)) {
+      totalVotesAvailableRef.current = false;
+      res = await run(false);
+    }
+    const rows = (res.data as Project[]) || [];
+    const next: Record<string, number> = {};
+    rows.forEach((row, idx) => {
+      if (getTotalScore(row) > 0) next[row.id] = idx + 1;
+    });
+    setTopRankMap(next);
+  };
+
+  const fetchGalleryMetadata = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const [weeklyRes, ...catCountResults] = await Promise.all([
+      supabase
+        .from("projects")
+        .select("*")
+        .eq("status", "approved")
+        .eq("featured", true)
+        .order("created_at", { ascending: false })
+        .limit(6),
+      ...CATEGORIES.map((c) =>
+        supabase
+          .from("projects")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "approved")
+          .eq("category", c.id)
+      ),
+    ]);
+    const weekly = (weeklyRes.data as Project[]) || [];
+    setWeeklyProjects(weekly);
+    if (weekly.length > 0) {
+      void fetchCommentCountsForIds(weekly.map((p) => p.id));
+    }
+    const counts: Record<string, number> = {};
+    CATEGORIES.forEach((c, idx) => {
+      counts[c.id] = catCountResults[idx]?.count ?? 0;
+    });
+    setServerCategoryCounts(counts);
+  };
+
+  const fetchGalleryPage = async (
+    offset: number,
+    opts?: { category?: CategoryId | "all"; search?: string; sort?: SortMode }
+  ) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const reqId = ++galleryRequestIdRef.current;
+    const cat = opts?.category ?? selectedCategory;
+    const q = sanitizeOrFilter(opts?.search ?? searchQuery);
+    const sort = opts?.sort ?? sortMode;
+
+    if (offset === 0) setLoadingData(true);
+    else setLoadingMoreGallery(true);
+
+    const runQuery = async (useTotalVotes: boolean) => {
+      let query = supabase
+        .from("projects")
+        .select("*", { count: "exact" })
+        .eq("status", "approved");
+
+      if (cat !== "all") {
+        query = query.eq("category", cat);
+      }
+      if (q) {
+        query = query.or(
+          `title.ilike.%${q}%,pitch.ilike.%${q}%,creator_name.ilike.%${q}%`
+        );
+      }
+
+      if (sort === "ranking" || sort === "top_rated") {
+        query = query
+          .order(useTotalVotes ? "total_votes" : "want_more_count", {
+            ascending: false,
+          })
+          .order("created_at", { ascending: false });
+      } else if (sort === "want_more") {
+        query = query
+          .order("want_more_count", { ascending: false })
+          .order("created_at", { ascending: false });
+      } else if (sort === "favorite") {
+        query = query
+          .order("votes_favorite", { ascending: false })
+          .order("created_at", { ascending: false });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
+
+      return query.range(offset, offset + GALLERY_PAGE_SIZE - 1);
+    };
+
+    try {
+      let res = await runQuery(totalVotesAvailableRef.current);
+      if (
+        res.error &&
+        totalVotesAvailableRef.current &&
+        isMissingTotalVotesColumn(res.error)
+      ) {
+        totalVotesAvailableRef.current = false;
+        res = await runQuery(false);
+      }
+      if (reqId !== galleryRequestIdRef.current) return;
+
+      const rows = (res.data as Project[]) || [];
+      if (offset === 0) {
+        setGalleryProjects(rows);
+      } else {
+        setGalleryProjects((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...rows.filter((p) => !seen.has(p.id))];
+        });
+      }
+      if (typeof res.count === "number") {
+        setGalleryTotal(res.count);
+      }
+      if (rows.length > 0) {
+        void fetchCommentCountsForIds(rows.map((p) => p.id));
+      }
+    } finally {
+      if (reqId === galleryRequestIdRef.current) {
+        if (offset === 0) setLoadingData(false);
+        else setLoadingMoreGallery(false);
+      }
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -172,63 +369,40 @@ export default function AtelierApp() {
     };
 
     const fetchAll = async (isAdminUser: boolean) => {
-      setLoadingData(true);
-      try {
-        // Requête bornée : au plus PROJECTS_FETCH_LIMIT fiches (classement exact dans cette limite)
-        const { data: projData } = await supabase
-          .from("projects")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .range(0, PROJECTS_FETCH_LIMIT - 1);
-        const fetched = (projData as Project[]) || [];
+      await Promise.all([fetchGalleryMetadata(), fetchTopRankedIds()]);
 
-        // Toujours refléter exactement l'état de Supabase, même si vide []
-        setProjects(fetched);
-
-        // Compteurs de commentaires légers (project_id uniquement), sans charger les textes
-        const approvedIds = fetched.filter((p) => p.status === "approved").map((p) => p.id);
-        const counts: Record<string, number> = {};
-        if (approvedIds.length > 0) {
-          const { data: countRows } = await supabase
-            .from("comments")
-            .select("project_id")
-            .in("project_id", approvedIds)
-            .limit(10000);
-          for (const row of (countRows as { project_id: string }[]) || []) {
-            counts[row.project_id] = (counts[row.project_id] || 0) + 1;
-          }
-        }
-        setCommentCounts(counts);
-
-        // Les commentaires complets ne sont chargés qu'à la demande (modale) ; l'admin reçoit les 200 plus récents
-        if (isAdminUser) {
-          const { data: commData } = await supabase
-            .from("comments")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(200);
-          setComments((commData as CommentItem[]) || []);
-        } else {
-          setComments([]);
-        }
-
-        if (isAdminUser) {
-          const { data: repData } = await supabase
-            .from("reports")
-            .select("*")
-            .order("created_at", { ascending: false });
-          setReports((repData as ReportItem[]) || []);
-          const { data: profData } = await supabase
-            .from("profiles")
-            .select("id, display_name, role, banned, created_at")
-            .order("created_at", { ascending: false });
-          setAdminProfiles((profData as AdminProfile[]) || []);
-        } else {
-          setReports([]);
-          setAdminProfiles([]);
-        }
-      } finally {
-        setLoadingData(false);
+      if (isAdminUser) {
+        const [{ data: admProj }, { data: commData }, { data: repData }, { data: profData }] =
+          await Promise.all([
+            supabase
+              .from("projects")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase
+              .from("comments")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase
+              .from("reports")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(200),
+            supabase
+              .from("profiles")
+              .select("id, display_name, role, banned, created_at")
+              .order("created_at", { ascending: false })
+              .limit(500),
+          ]);
+        setAdminProjects((admProj as Project[]) || []);
+        setComments((commData as CommentItem[]) || []);
+        setReports((repData as ReportItem[]) || []);
+        setAdminProfiles((profData as AdminProfile[]) || []);
+      } else {
+        setAdminProjects([]);
+        setReports([]);
+        setAdminProfiles([]);
       }
     };
 
@@ -292,28 +466,53 @@ export default function AtelierApp() {
 
   useEffect(() => {
     setGalleryLimit(GALLERY_PAGE_SIZE);
-  }, [selectedCategory, searchQuery, sortMode]);
+    if (demoMode) return;
+    const delay = searchQuery.trim() ? 220 : 0;
+    const timer = window.setTimeout(() => {
+      void fetchGalleryPage(0, {
+        category: selectedCategory,
+        search: searchQuery,
+        sort: sortMode,
+      });
+    }, delay);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, searchQuery, sortMode, demoMode]);
 
   const approvedProjects = useMemo(
-    () => projects.filter((p) => p.status === "approved"),
-    [projects]
+    () =>
+      demoMode
+        ? projects.filter((p) => p.status === "approved")
+        : galleryProjects,
+    [demoMode, projects, galleryProjects]
   );
 
+  const totalApprovedCount = useMemo(() => {
+    if (demoMode) return approvedProjects.length;
+    const sum = Object.values(serverCategoryCounts).reduce((acc, n) => acc + n, 0);
+    return Math.max(sum, galleryTotal, galleryProjects.length);
+  }, [demoMode, approvedProjects.length, serverCategoryCounts, galleryTotal, galleryProjects.length]);
+
   const weeklySelection = useMemo(
-    () => approvedProjects.filter((p) => p.featured),
-    [approvedProjects]
+    () =>
+      demoMode
+        ? approvedProjects.filter((p) => p.featured)
+        : weeklyProjects,
+    [demoMode, approvedProjects, weeklyProjects]
   );
 
   const categoryCounts = useMemo(() => {
+    if (!demoMode) return serverCategoryCounts;
     const counts: Record<string, number> = {};
     for (const c of CATEGORIES) counts[c.id] = 0;
     for (const p of approvedProjects) {
       counts[p.category] = (counts[p.category] || 0) + 1;
     }
     return counts;
-  }, [approvedProjects]);
+  }, [demoMode, approvedProjects, serverCategoryCounts]);
 
   const visibleProjects = useMemo(() => {
+    if (!demoMode) return galleryProjects;
     const q = searchQuery.trim().toLowerCase();
     return approvedProjects
       .filter((p) =>
@@ -343,26 +542,36 @@ export default function AtelierApp() {
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
       });
-  }, [approvedProjects, selectedCategory, searchQuery, sortMode]);
+  }, [demoMode, galleryProjects, approvedProjects, selectedCategory, searchQuery, sortMode]);
 
   const rankMap = useMemo(() => {
+    if (!demoMode) return topRankMap;
     const m: Record<string, number> = {};
     [...approvedProjects].sort(compareRanking).forEach((p, i) => {
       m[p.id] = i + 1;
     });
     return m;
-  }, [approvedProjects]);
+  }, [demoMode, topRankMap, approvedProjects]);
 
-  const rankFor = (p: (typeof approvedProjects)[number]) => {
-    const r = rankMap[p.id];
-    if (!r) return undefined;
-    if (sortMode === "ranking") return r;
-    return r <= 3 && getTotalScore(p) > 0 ? r : undefined;
+  const rankFor = (p: Project, indexInGallery?: number) => {
+    const topRank = rankMap[p.id];
+    if (topRank && topRank <= 3 && getTotalScore(p) > 0) return topRank;
+    if (
+      sortMode === "ranking" &&
+      selectedCategory === "all" &&
+      !searchQuery.trim() &&
+      typeof indexInGallery === "number"
+    ) {
+      return indexInGallery + 1;
+    }
+    return topRank && sortMode === "ranking" ? topRank : undefined;
   };
 
   const pendingCount = useMemo(
-    () => projects.filter((p) => p.status === "pending").length,
-    [projects]
+    () =>
+      (demoMode ? projects : adminProjects).filter((p) => p.status === "pending")
+        .length,
+    [demoMode, projects, adminProjects]
   );
 
   const openReportsCount = useMemo(
@@ -370,9 +579,14 @@ export default function AtelierApp() {
     [reports]
   );
 
+  const allKnownProjects = useMemo(
+    () => [...galleryProjects, ...weeklyProjects, ...adminProjects, ...projects],
+    [galleryProjects, weeklyProjects, adminProjects, projects]
+  );
+
   const selectedProject = useMemo(
-    () => projects.find((p) => p.id === selectedProjectId) || null,
-    [projects, selectedProjectId]
+    () => allKnownProjects.find((p) => p.id === selectedProjectId) || null,
+    [allKnownProjects, selectedProjectId]
   );
 
   // Vote protégé côté serveur via POST /api/vote (cookie HttpOnly + hash IP/UA ou Bearer token)
@@ -407,7 +621,8 @@ export default function AtelierApp() {
       const payload = (await res.json()) as VoteToggleResult;
       const voted = payload.voted === true;
 
-      setProjects((prev) => prev.map((p) => (p.id === projectId ? applyVoteResult(p, voteType, payload) : p)));
+      patchProjectInLists(projectId, (p) => applyVoteResult(p, voteType, payload));
+      if (!demoMode) void fetchTopRankedIds();
       setVotedKeys((prev) => {
         const next = toggleKey(prev, key, voted);
         saveVotedKeys(next);
@@ -552,7 +767,7 @@ export default function AtelierApp() {
     if (supabase && user) {
       const uploadToBucket = async (file: File, folder: string) => {
         const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-        const path = `${folder}/${user.id}-${Date.now()}-${Math.random()
+        const path = `${user.id}/${folder}/${Date.now()}-${Math.random()
           .toString(36)
           .slice(2, 8)}.${ext}`;
         const { error } = await supabase.storage
@@ -595,7 +810,7 @@ export default function AtelierApp() {
 
       if (error) throw new Error(error.message);
       if (data) {
-        setProjects((prev) => [data as Project, ...prev]);
+        setAdminProjects((prev) => [data as Project, ...prev]);
       }
       return;
     }
@@ -647,9 +862,12 @@ export default function AtelierApp() {
       if (error) throw new Error(error.message);
     }
 
-    setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, ...updates } : p))
-    );
+    patchProjectInLists(projectId, (p) => ({ ...p, ...updates }));
+    if (!demoMode) {
+      void fetchGalleryMetadata();
+      void fetchTopRankedIds();
+      void fetchGalleryPage(0);
+    }
   };
 
   const handleUpdateProject = async (
@@ -676,9 +894,15 @@ export default function AtelierApp() {
       payload.status = "pending" as Project["status"];
       payload.featured = false;
     }
-    setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, ...payload } : p))
-    );
+    patchProjectInLists(projectId, (p) => ({ ...p, ...payload }));
+    if (!demoMode) {
+      if (!user?.isAdmin) {
+        setGalleryProjects((prev) => prev.filter((p) => p.id !== projectId));
+        setWeeklyProjects((prev) => prev.filter((p) => p.id !== projectId));
+      }
+      void fetchGalleryMetadata();
+      void fetchTopRankedIds();
+    }
     showToast(
       user?.isAdmin
         ? "Création mise à jour."
@@ -779,6 +1003,9 @@ export default function AtelierApp() {
     const deletedId = user.id;
     await supabase.auth.signOut().catch(() => undefined);
     setProjects((prev) => prev.filter((pr) => pr.creator_id !== deletedId));
+    setGalleryProjects((prev) => prev.filter((pr) => pr.creator_id !== deletedId));
+    setWeeklyProjects((prev) => prev.filter((pr) => pr.creator_id !== deletedId));
+    setAdminProjects((prev) => prev.filter((pr) => pr.creator_id !== deletedId));
     setUser(null);
     setAccountModalOpen(false);
     setMobileMenuOpen(false);
@@ -1126,9 +1353,9 @@ export default function AtelierApp() {
                 href="#galerie"
                 className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 md:backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
               >
-                {loadingData
+                {loadingData && totalApprovedCount === 0
                   ? "Explorer la galerie"
-                  : `Explorer la galerie (${approvedProjects.length})`}
+                  : `Explorer la galerie (${totalApprovedCount})`}
               </a>
             </div>
           </div>
@@ -1268,7 +1495,7 @@ export default function AtelierApp() {
             </div>
 
             {/* Project Grid */}
-            {loadingData && projects.length === 0 ? (
+            {loadingData && visibleProjects.length === 0 ? (
               <div
                 aria-busy="true"
                 aria-label="Chargement des créations"
@@ -1301,9 +1528,9 @@ export default function AtelierApp() {
             ) : visibleProjects.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center dark:border-white/15 sm:p-12">
                 <p className="font-display text-lg font-bold text-slate-800 dark:text-white">
-                  {approvedProjects.length === 0
+                  {totalApprovedCount === 0
                     ? "Aucune création publiée pour le moment — proposez la première !"
-                    : "Aucune création dans cette catégorie pour le moment"}
+                    : "Aucune création trouvée pour ce filtre"}
                 </p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Partage ton idée avec la communauté et reçois de vrais retours
@@ -1320,31 +1547,49 @@ export default function AtelierApp() {
               </div>
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleProjects.slice(0, galleryLimit).map((project) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    commentCount={commentCountFor(project.id)}
-                    votedKeys={votedKeys}
-                    onCastVote={handleCastVote}
-                    onSelect={(p) => setSelectedProjectId(p.id)}
-                    rank={rankFor(project)}
-                    totalVotes={getTotalScore(project)}
-                  />
-                ))}
+                {(demoMode ? visibleProjects.slice(0, galleryLimit) : visibleProjects).map(
+                  (project, idx) => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      commentCount={commentCountFor(project.id)}
+                      votedKeys={votedKeys}
+                      onCastVote={handleCastVote}
+                      onSelect={(p) => setSelectedProjectId(p.id)}
+                      rank={rankFor(project, idx)}
+                      totalVotes={getTotalScore(project)}
+                    />
+                  )
+                )}
               </div>
             )}
-            {!loadingData && visibleProjects.length > galleryLimit && (
-              <div className="mt-8 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setGalleryLimit((n) => n + GALLERY_PAGE_SIZE)}
-                  className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
-                >
-                  Voir plus de créations ({visibleProjects.length - galleryLimit})
-                </button>
-              </div>
-            )}
+            {!loadingData &&
+              (demoMode
+                ? visibleProjects.length > galleryLimit
+                : galleryProjects.length < galleryTotal) && (
+                <div className="mt-8 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMoreGallery}
+                    onClick={() => {
+                      if (demoMode) {
+                        setGalleryLimit((n) => n + GALLERY_PAGE_SIZE);
+                      } else {
+                        void fetchGalleryPage(galleryProjects.length);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-white disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                  >
+                    {loadingMoreGallery
+                      ? "Chargement..."
+                      : `Voir plus de créations (${
+                          demoMode
+                            ? visibleProjects.length - galleryLimit
+                            : galleryTotal - galleryProjects.length
+                        })`}
+                  </button>
+                </div>
+              )}
           </>
         )}
 
@@ -1358,7 +1603,7 @@ export default function AtelierApp() {
 
         {activeTab === "admin" && user?.isAdmin && (
           <AdminPanel
-            projects={projects}
+            projects={demoMode ? projects : adminProjects}
             reports={reports}
             onModerate={handleModerate}
             onResolveReport={handleResolveReport}
@@ -1449,7 +1694,7 @@ export default function AtelierApp() {
 
       {editingProjectId &&
         (() => {
-          const ep = projects.find((p) => p.id === editingProjectId);
+          const ep = allKnownProjects.find((p) => p.id === editingProjectId);
           return ep ? (
             <EditProjectModal
               project={ep}

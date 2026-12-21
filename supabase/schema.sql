@@ -112,6 +112,9 @@ create table if not exists public.projects (
   votes_potential integer not null default 0 check (votes_potential >= 0),
   votes_technical integer not null default 0 check (votes_technical >= 0),
   want_more_count integer not null default 0 check (want_more_count >= 0),
+  total_votes integer generated always as (
+    votes_originality + votes_execution + votes_favorite + votes_potential + votes_technical + want_more_count
+  ) stored,
   created_at timestamptz not null default now()
 );
 
@@ -126,9 +129,13 @@ alter table public.projects add column if not exists votes_potential integer not
 alter table public.projects add column if not exists votes_technical integer not null default 0;
 alter table public.projects add column if not exists want_more_count integer not null default 0;
 alter table public.projects add column if not exists video_url text;
+alter table public.projects add column if not exists total_votes integer generated always as (
+  votes_originality + votes_execution + votes_favorite + votes_potential + votes_technical + want_more_count
+) stored;
 create unique index if not exists idx_projects_slug_unique on public.projects (slug);
 
 create index if not exists idx_projects_status_created on public.projects (status, created_at desc);
+create index if not exists idx_projects_approved_ranking on public.projects (status, total_votes desc, created_at desc);
 create index if not exists idx_projects_category on public.projects (category);
 create index if not exists idx_projects_slug on public.projects (slug);
 create index if not exists idx_projects_creator_slug on public.projects (creator_slug);
@@ -388,8 +395,44 @@ create policy "projects_insert_authenticated_pending"
     auth.uid() = creator_id
     and status = 'pending'
     and featured = false
+    and votes_originality = 0
+    and votes_execution = 0
+    and votes_favorite = 0
+    and votes_potential = 0
+    and votes_technical = 0
+    and want_more_count = 0
     and not public.is_banned()
   );
+
+create or replace function public.enforce_project_insert_defaults()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role' then
+    return new;
+  end if;
+
+  new.votes_originality := 0;
+  new.votes_execution := 0;
+  new.votes_favorite := 0;
+  new.votes_potential := 0;
+  new.votes_technical := 0;
+  new.want_more_count := 0;
+
+  if not public.is_admin() then
+    new.status := 'pending';
+    new.featured := false;
+    new.creator_id := auth.uid();
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_project_insert_defaults on public.projects;
+create trigger trg_enforce_project_insert_defaults
+  before insert on public.projects
+  for each row execute function public.enforce_project_insert_defaults();
 
 drop policy if exists "projects_update_admin_only" on public.projects;
 drop policy if exists "projects_update_owner_or_admin" on public.projects;

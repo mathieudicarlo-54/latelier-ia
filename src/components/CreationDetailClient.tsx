@@ -42,9 +42,12 @@ import VideoPlayer from "./VideoPlayer";
 import EditProjectModal from "./EditProjectModal";
 import CommentDeleteButton from "./CommentDeleteButton";
 
+const COMMENTS_PAGE_SIZE = 20;
+
 interface CreationDetailClientProps {
   initialProject: Project;
   initialComments: CommentItem[];
+  initialTotalComments?: number;
 }
 
 function formatDateFr(iso: string): string {
@@ -62,9 +65,14 @@ function formatDateFr(iso: string): string {
 export default function CreationDetailClient({
   initialProject,
   initialComments,
+  initialTotalComments,
 }: CreationDetailClientProps) {
   const [project, setProject] = useState<Project>(initialProject);
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
+  const [totalComments, setTotalComments] = useState<number>(
+    Math.max(initialTotalComments ?? 0, initialComments.length)
+  );
+  const [loadingMoreComments, setLoadingMoreComments] = useState(false);
   const [votedKeys, setVotedKeys] = useState<string[]>([]);
   const [voteNotice, setVoteNotice] = useState<string | null>(null);
   const [voteError, setVoteError] = useState<string | null>(null);
@@ -257,7 +265,10 @@ export default function CreationDetailClient({
           .select()
           .single();
         if (error) throw new Error(error.message);
-        if (data) setComments((prev) => [data as CommentItem, ...prev]);
+        if (data) {
+          setComments((prev) => [data as CommentItem, ...prev]);
+          setTotalComments((prev) => prev + 1);
+        }
       } else {
         setComments((prev) => [
           {
@@ -294,6 +305,33 @@ export default function CreationDetailClient({
         details,
       });
       if (error) throw new Error(error.message);
+    }
+  };
+
+  const hasMoreComments = comments.length < totalComments;
+
+  const handleLoadMoreComments = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase || loadingMoreComments) return;
+    setLoadingMoreComments(true);
+    try {
+      const offset = comments.length;
+      const { data, count } = await supabase
+        .from("comments")
+        .select("*", { count: "exact" })
+        .eq("project_id", project.id)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + COMMENTS_PAGE_SIZE - 1);
+      const rows = (data as CommentItem[]) || [];
+      setComments((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...rows.filter((c) => !seen.has(c.id))];
+      });
+      if (typeof count === "number") {
+        setTotalComments(count);
+      }
+    } finally {
+      setLoadingMoreComments(false);
     }
   };
 
@@ -474,7 +512,7 @@ export default function CreationDetailClient({
             <div className="border-t border-slate-200/80 pt-6 dark:border-white/10">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-white">
                 <MessageCircle className="h-5 w-5" style={{ color: cat.color }} />
-                <span>Avis & retours humains ({comments.length})</span>
+                <span>Avis & retours humains ({Math.max(totalComments, comments.length)})</span>
               </h2>
 
               <form onSubmit={handleSubmitComment} className="mt-4 space-y-3">
@@ -557,6 +595,18 @@ export default function CreationDetailClient({
                       </p>
                     </div>
                   ))
+                )}
+                {hasMoreComments && (
+                  <button
+                    type="button"
+                    disabled={loadingMoreComments}
+                    onClick={() => void handleLoadMoreComments()}
+                    className="w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    {loadingMoreComments
+                      ? "Chargement des commentaires..."
+                      : `Afficher plus de commentaires (${totalComments - comments.length} restants)`}
+                  </button>
                 )}
               </div>
             </div>

@@ -64,7 +64,7 @@ export default async function CreationPage({ params }: PageProps) {
     notFound();
   }
 
-  const { project, comments } = result;
+  const { project, comments, totalComments } = result;
   const cat = CATEGORY_MAP[project.category];
   const pageUrl = `${SITE_URL}/creation/${project.slug}`;
   const numericPrice = getNumericPriceEur(project);
@@ -134,6 +134,7 @@ export default async function CreationPage({ params }: PageProps) {
       <CreationDetailClient
         initialProject={project}
         initialComments={comments}
+        initialTotalComments={totalComments}
       />
     </>
   );

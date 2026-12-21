@@ -5,6 +5,19 @@ export const dynamic = "force-dynamic";
 
 const MEDIA_PUBLIC_MARKER = "/storage/v1/object/public/media/";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AdminClient = SupabaseClient<any, any, any>;
+type MediaBucket = ReturnType<AdminClient["storage"]["from"]>;
+
+function normalizeStoragePath(p: string | null): string | null {
+  if (!p) return null;
+  const parts = p.split("/").filter((seg) => seg.length > 0);
+  if (parts.length === 0 || parts.some((seg) => seg === ".." || seg === ".")) {
+    return null;
+  }
+  return parts.join("/");
+}
+
 function extractMediaStoragePath(rawUrl?: string | null): string | null {
   const value = rawUrl?.trim();
   if (!value) return null;
@@ -14,75 +27,83 @@ function extractMediaStoragePath(rawUrl?: string | null): string | null {
     const idx = parsed.pathname.indexOf(MEDIA_PUBLIC_MARKER);
     if (idx === -1) return null;
     const encodedPath = parsed.pathname.slice(idx + MEDIA_PUBLIC_MARKER.length);
-    const decoded = decodeURIComponent(encodedPath).replace(/^\/+/, "");
-    return decoded || null;
+    return normalizeStoragePath(decodeURIComponent(encodedPath));
   } catch {
     const idx = value.indexOf(MEDIA_PUBLIC_MARKER);
     if (idx === -1) return null;
-    const withoutQuery = value.slice(idx + MEDIA_PUBLIC_MARKER.length).split(/[?#]/)[0];
+    const withoutQuery = value
+      .slice(idx + MEDIA_PUBLIC_MARKER.length)
+      .split(/[?#]/)[0];
     try {
-      const decoded = decodeURIComponent(withoutQuery).replace(/^\/+/, "");
-      return decoded || null;
+      return normalizeStoragePath(decodeURIComponent(withoutQuery));
     } catch {
-      return withoutQuery.replace(/^\/+/, "") || null;
+      return normalizeStoragePath(withoutQuery);
     }
   }
-}
-
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AdminClient = SupabaseClient<any, any, any>;
-type MediaBucket = ReturnType<AdminClient["storage"]["from"]>;
-
-// Normalise un chemin Storage et refuse toute traversée de dossier
-function normalizeStoragePath(p: string | null): string | null {
-  if (!p) return null;
-  const parts = p.split("/").filter((seg) => seg.length > 0);
-  if (parts.length === 0 || parts.some((seg) => seg === ".." || seg === ".")) return null;
-  return parts.join("/");
 }
 
 function namesFrom(rows: unknown): string[] {
   if (!Array.isArray(rows)) return [];
   return rows
-    .map((r) => normalizeStoragePath(typeof (r as { name?: unknown })?.name === "string" ? (r as { name: string }).name : null))
+    .map((r) =>
+      normalizeStoragePath(
+        typeof (r as { name?: unknown })?.name === "string"
+          ? (r as { name: string }).name
+          : null
+      )
+    )
     .filter((n): n is string => Boolean(n));
 }
 
-// Fichiers du bucket "media" dont l'utilisateur est réellement propriétaire (storage.objects.owner_id / owner)
-async function listOwnedMediaPaths(admin: AdminClient, userId: string): Promise<Set<string>> {
+async function listOwnedMediaPathsStrict(
+  admin: AdminClient,
+  userId: string
+): Promise<{ owned: Set<string>; rpcAvailable: boolean }> {
   const owned = new Set<string>();
-  // 1) Fonction SQL dédiée (security definer, service_role uniquement) si elle est installée
   try {
-    const { data, error } = await admin.rpc("list_owned_media_paths", { p_user_id: userId });
+    const { data, error } = await admin.rpc("list_owned_media_paths", {
+      p_user_id: userId,
+    });
     if (!error) {
       namesFrom(data).forEach((n) => owned.add(n));
-      return owned;
+      return { owned, rpcAvailable: true };
     }
-  } catch {}
-  // 2) Accès direct au schéma storage (owner_id en text, puis owner en uuid)
-  for (const column of ["owner_id", "owner"]) {
-    try {
-      const { data, error } = await admin
-        .schema("storage")
-        .from("objects")
-        .select("name")
-        .eq("bucket_id", "media")
-        .eq(column, userId);
-      if (!error) namesFrom(data).forEach((n) => owned.add(n));
-    } catch {}
+    console.warn(
+      "[account/delete] list_owned_media_paths indisponible, repli strict sur <userId>/ :",
+      error.message
+    );
+  } catch (err) {
+    console.warn(
+      "[account/delete] Erreur appel list_owned_media_paths, repli strict sur <userId>/ :",
+      err
+    );
   }
-  return owned;
+  return { owned, rpcAvailable: false };
 }
 
-async function listFolderRecursive(bucket: MediaBucket, prefix: string, depth: number): Promise<string[]> {
+async function listUserPrefixRecursive(
+  bucket: MediaBucket,
+  userId: string,
+  prefix: string,
+  depth: number
+): Promise<string[]> {
   if (depth > 4) return [];
   const out: string[] = [];
-  const { data } = await bucket.list(prefix, { limit: 1000 });
+  const { data, error } = await bucket.list(prefix, { limit: 1000 });
+  if (error) {
+    console.error(`[account/delete] Echec listage Storage ("${prefix}"):`, error.message);
+    return out;
+  }
   for (const entry of data || []) {
-    const full = `${prefix}/${entry.name}`;
-    if (entry.id) out.push(full);
-    else out.push(...(await listFolderRecursive(bucket, full, depth + 1)));
+    const normalized = normalizeStoragePath(`${prefix}/${entry.name}`);
+    if (!normalized || !normalized.startsWith(`${userId}/`)) continue;
+    if (entry.id) {
+      out.push(normalized);
+    } else {
+      out.push(
+        ...(await listUserPrefixRecursive(bucket, userId, normalized, depth + 1))
+      );
+    }
   }
   return out;
 }
@@ -124,25 +145,36 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 1. Nettoyage Storage strictement limité aux fichiers appartenant à l'utilisateur (non bloquant)
+  // 1. Nettoyage Storage strictement limité aux fichiers appartenant à l'utilisateur
+  let removedCount = 0;
+  let failedCount = 0;
   try {
     const bucket = admin.storage.from("media");
-    const owned = await listOwnedMediaPaths(admin, user.id);
+    const { owned, rpcAvailable } = await listOwnedMediaPathsStrict(admin, user.id);
     const toRemove = new Set<string>(owned);
 
-    // a) Dossier personnel <userId>/... (nouveau format d'upload), parcouru récursivement
-    for (const p of await listFolderRecursive(bucket, user.id, 0)) toRemove.add(p);
+    // Dossier personnel <userId>/... (uniquement chemins normalisés sous <userId>/)
+    const prefixFiles = await listUserPrefixRecursive(bucket, user.id, user.id, 0);
+    for (const p of prefixFiles) {
+      if (!rpcAvailable || owned.has(p) || p.startsWith(`${user.id}/`)) {
+        toRemove.add(p);
+      }
+    }
 
-    // b) Médias référencés par ses créations : supprimés UNIQUEMENT si la propriété est prouvée
+    // Médias cités dans les projets : supprimés UNIQUEMENT si propriété vérifiée
     const { data: userProjects } = await admin
       .from("projects")
       .select("cover_url, video_url, audio_url")
       .eq("creator_id", user.id);
+
     for (const proj of userProjects || []) {
       for (const candidate of [proj.cover_url, proj.video_url, proj.audio_url]) {
-        const storagePath = normalizeStoragePath(extractMediaStoragePath(candidate));
+        const storagePath = extractMediaStoragePath(candidate);
         if (!storagePath) continue;
-        if (owned.has(storagePath) || storagePath.startsWith(`${user.id}/`)) {
+        const isOwnedByDb = owned.has(storagePath);
+        const isStrictlyUnderUserPrefix =
+          !rpcAvailable && storagePath.startsWith(`${user.id}/`);
+        if (isOwnedByDb || isStrictlyUnderUserPrefix) {
           toRemove.add(storagePath);
         }
       }
@@ -151,10 +183,28 @@ export async function POST(req: NextRequest) {
     const allPaths = Array.from(toRemove);
     for (let i = 0; i < allPaths.length; i += 100) {
       const chunk = allPaths.slice(i, i + 100);
-      if (chunk.length > 0) await bucket.remove(chunk);
+      if (chunk.length === 0) continue;
+      const { data: removed, error: removeErr } = await bucket.remove(chunk);
+      if (removeErr) {
+        failedCount += chunk.length;
+        console.error(
+          `[account/delete] Echec suppression lot Storage (${chunk.length} fichiers) pour ${user.id}:`,
+          removeErr.message
+        );
+      } else {
+        const actualRemoved = Array.isArray(removed) ? removed.length : chunk.length;
+        removedCount += actualRemoved;
+        if (actualRemoved < chunk.length) {
+          failedCount += chunk.length - actualRemoved;
+          console.error(
+            `[account/delete] Suppression Storage partielle pour ${user.id}: ${actualRemoved}/${chunk.length}`
+          );
+        }
+      }
     }
-  } catch {
-    // Nettoyage best-effort : ne bloque jamais la suppression du compte
+  } catch (err) {
+    failedCount += 1;
+    console.error(`[account/delete] Erreur inattendue nettoyage Storage pour ${user.id}:`, err);
   }
 
   // 2. Créations (commentaires, votes et signalements liés suivent en cascade)
@@ -181,5 +231,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    storageCleanup: { removedCount, failedCount },
+  });
 }
