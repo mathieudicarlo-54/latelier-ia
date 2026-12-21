@@ -9,6 +9,7 @@ import {
   type VoteType,
 } from "@/lib/types";
 import { makeVoteKey } from "@/lib/votes";
+import { formatProjectPrice } from "@/lib/format";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
 
@@ -40,7 +41,7 @@ export default function ProjectCard({
   const cat = CATEGORY_MAP[project.category];
   const hasWantMore = votedKeys.includes(makeVoteKey(project.id, "want_more"));
   const totalVotes = getTotalCriteriaVotes(project);
-  const pricing = project.identity?.pricing || "Gratuit";
+  const priceLabel = formatProjectPrice(project);
 
   return (
     <article
@@ -102,9 +103,7 @@ export default function ProjectCard({
             </span>
           )}
           <span className="inline-flex items-center rounded-full border border-white/20 bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
-            {pricing === "Payant" && project.identity?.price_amount
-              ? project.identity.price_amount
-              : pricing}
+            {priceLabel}
           </span>
         </div>
 

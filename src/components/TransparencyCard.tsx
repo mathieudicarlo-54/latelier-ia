@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
+import { formatProjectPrice } from "@/lib/format";
 import type { Project } from "@/lib/types";
 
 interface TransparencyCardProps {
@@ -18,10 +19,11 @@ export default function TransparencyCard({ project }: TransparencyCardProps) {
     pricing: "Gratuit",
   };
 
+  const formattedPrice = formatProjectPrice(project);
   const priceDisplay =
-    id.pricing === "Payant" && id.price_amount
-      ? `Payant (${id.price_amount})`
-      : id.pricing || "Gratuit";
+    id.pricing === "Payant" && formattedPrice !== "Gratuit" && formattedPrice !== "Payant"
+      ? `Payant (${formattedPrice})`
+      : formattedPrice;
 
   const rows = [
     { label: "Concept", value: id.concept || "Humain" },

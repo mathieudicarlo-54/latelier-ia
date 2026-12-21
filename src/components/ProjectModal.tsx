@@ -21,6 +21,7 @@ import {
   type Project,
   type VoteType,
 } from "@/lib/types";
+import { getProjectCtaLabel } from "@/lib/format";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
 import VideoPlayer from "./VideoPlayer";
@@ -243,7 +244,7 @@ export default function ProjectModal({
                     style={{ backgroundColor: cat.color }}
                     className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-md transition hover:brightness-110 sm:text-sm"
                   >
-                    <span>Voir le projet final</span>
+                    <span>{getProjectCtaLabel(project)}</span>
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 ) : (

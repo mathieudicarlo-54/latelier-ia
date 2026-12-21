@@ -405,16 +405,28 @@ create policy "projects_delete_owner_or_admin"
   using (auth.uid() = creator_id or public.is_admin());
 
 create or replace function public.prevent_creator_admin_fields()
-returns trigger language plpgsql security definer set search_path = public as $
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  -- Mises a jour systeme (votes via service_role / security definer, SQL Editor) ou admin : on ne touche a rien
+  -- Mises a jour systeme (votes via toggle_project_vote / service_role, SQL Editor) : autorisees
   if auth.uid() is null
-     or coalesce(auth.role(), '') = 'service_role'
-     or public.is_admin() then
+     or coalesce(auth.role(), '') = 'service_role' then
     return new;
   end if;
 
-  -- Aucun champ de contenu modifie (ex. seuls les compteurs de votes ont change) : on ne touche a rien
+  -- Pour tout appel client (createurs ET admins), les compteurs de votes sont verrouilles cote serveur
+  new.votes_originality := old.votes_originality;
+  new.votes_execution := old.votes_execution;
+  new.votes_favorite := old.votes_favorite;
+  new.votes_potential := old.votes_potential;
+  new.votes_technical := old.votes_technical;
+  new.want_more_count := old.want_more_count;
+
+  -- Un admin peut modifier le contenu / statut / featured sans repasser en validation
+  if public.is_admin() then
+    return new;
+  end if;
+
+  -- Aucun champ de contenu modifie : on conserve le statut actuel
   if new.title is not distinct from old.title
      and new.slug is not distinct from old.slug
      and new.pitch is not distinct from old.pitch
@@ -441,7 +453,7 @@ begin
   new.creator_id := old.creator_id;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists trg_prevent_creator_admin_fields on public.projects;
 create trigger trg_prevent_creator_admin_fields
@@ -450,7 +462,7 @@ create trigger trg_prevent_creator_admin_fields
 
 -- Charte tout public : blocage automatique des commentaires
 create or replace function public.enforce_comment_charter()
-returns trigger language plpgsql set search_path = public as $
+returns trigger language plpgsql set search_path = public as $$
 declare
   txt text;
 begin
@@ -463,7 +475,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists trg_enforce_comment_charter on public.comments;
 create trigger trg_enforce_comment_charter

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Compass,
@@ -1053,7 +1055,9 @@ export default function AtelierApp() {
                 href="#galerie"
                 className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 md:backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
               >
-                Explorer la galerie ({approvedProjects.length})
+                {loadingData
+                  ? "Explorer la galerie"
+                  : `Explorer la galerie (${approvedProjects.length})`}
               </a>
             </div>
           </div>
@@ -1193,13 +1197,34 @@ export default function AtelierApp() {
             </div>
 
             {/* Project Grid */}
-            {loadingData ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {loadingData && projects.length === 0 ? (
+              <div
+                aria-busy="true"
+                aria-label="Chargement des créations"
+                className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+              >
                 {[1, 2, 3].map((n) => (
                   <div
                     key={n}
-                    className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/60 dark:border-white/10 dark:bg-white/5"
-                  />
+                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/80 dark:border-white/10 dark:bg-slate-900/75"
+                  >
+                    <div className="aspect-video w-full animate-pulse bg-slate-200/80 dark:bg-white/10" />
+                    <div className="space-y-3 p-4">
+                      <div className="h-5 w-2/3 animate-pulse rounded-lg bg-slate-200/80 dark:bg-white/10" />
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-full animate-pulse rounded bg-slate-200/70 dark:bg-white/[0.07]" />
+                        <div className="h-3.5 w-4/5 animate-pulse rounded bg-slate-200/70 dark:bg-white/[0.07]" />
+                      </div>
+                      <div className="flex gap-1.5 pt-1">
+                        <div className="h-5 w-14 animate-pulse rounded-full bg-slate-200/70 dark:bg-white/[0.07]" />
+                        <div className="h-5 w-16 animate-pulse rounded-full bg-slate-200/70 dark:bg-white/[0.07]" />
+                      </div>
+                      <div className="flex items-center justify-between border-t border-slate-200/60 pt-3 dark:border-white/10">
+                        <div className="h-7 w-28 animate-pulse rounded-full bg-slate-200/80 dark:bg-white/10" />
+                        <div className="h-4 w-16 animate-pulse rounded bg-slate-200/70 dark:bg-white/[0.07]" />
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : visibleProjects.length === 0 ? (
@@ -1266,15 +1291,40 @@ export default function AtelierApp() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-12 border-t border-slate-200/70 py-8 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
-        <div className="mx-auto max-w-7xl px-4">
-          <p className="font-display text-sm font-semibold text-slate-700 dark:text-slate-200">
-            L&apos;Atelier IA — L&apos;idée est humaine. L&apos;IA lui donne vie.
-          </p>
-          <p className="mt-1">
-            Vitrine 100 % transparente dédiée aux créateurs et aux vrais retours
-            humains.
-          </p>
+      <footer className="mt-12 border-t border-slate-200/70 py-10 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+        <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6">
+          <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
+            <div>
+              <p className="font-display text-sm font-semibold text-slate-700 dark:text-slate-200">
+                L&apos;Atelier IA — L&apos;idée est humaine. L&apos;IA lui donne vie.
+              </p>
+              <p className="mt-1">
+                Vitrine 100 % transparente dédiée aux créateurs et aux vrais retours
+                humains.
+              </p>
+            </div>
+            <Link
+              href="/a-propos"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-violet-400 hover:text-violet-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-violet-400/50 dark:hover:text-violet-300"
+            >
+              Comment publier &amp; FAQ
+            </Link>
+          </div>
+
+          <nav
+            aria-label="Catégories de L'Atelier IA"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-200/60 pt-5 dark:border-white/10 sm:justify-start"
+          >
+            {CATEGORIES.map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/categorie/${cat.id}`}
+                className="transition hover:text-violet-600 dark:hover:text-violet-300"
+              >
+                {cat.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </footer>
 

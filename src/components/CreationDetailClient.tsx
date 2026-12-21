@@ -32,6 +32,7 @@ import {
   saveVotedKeys,
   VOTE_ERROR_MESSAGE,
 } from "@/lib/votes";
+import { getProjectCtaLabel } from "@/lib/format";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
 import TransparencyCard from "./TransparencyCard";
@@ -370,7 +371,7 @@ export default function CreationDetailClient({
                     style={{ backgroundColor: cat.color }}
                     className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110"
                   >
-                    <span>Voir le projet final</span>
+                    <span>{getProjectCtaLabel(project)}</span>
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 ) : (

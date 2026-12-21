@@ -14,27 +14,33 @@ const ALLOWED_VOTE_TYPES = new Set<VoteType>([
 ]);
 
 const COOKIE_NAME = "latelier_voter";
-const VOTE_SECRET =
-  process.env.VOTE_SECRET?.trim() || "atelier-ia-local-vote-secret-v21";
+const DEV_FALLBACK_VOTE_SECRET = "atelier-ia-local-vote-secret-v21";
 
 // Registre en mémoire pour le mode démo locale (sans Supabase)
 const demoVotesRegistry = new Set<string>();
 
-function signToken(token: string): string {
+function getVoteSecret(): string | null {
+  const configured = process.env.VOTE_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return null;
+  return DEV_FALLBACK_VOTE_SECRET;
+}
+
+function signToken(token: string, secret: string): string {
   return crypto
-    .createHmac("sha256", VOTE_SECRET)
+    .createHmac("sha256", secret)
     .update(token)
     .digest("hex")
     .slice(0, 32);
 }
 
-function verifySignedCookie(raw: string | undefined): string | null {
+function verifySignedCookie(raw: string | undefined, secret: string): string | null {
   if (!raw) return null;
   const parts = raw.split(".");
   if (parts.length !== 2) return null;
   const [token, sig] = parts;
   if (!token || !sig) return null;
-  const expected = signToken(token);
+  const expected = signToken(token, secret);
   if (sig.length !== expected.length) return null;
   try {
     return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
@@ -54,32 +60,18 @@ function extractClientIp(req: NextRequest): string {
   return req.headers.get("x-real-ip")?.trim() || "unknown-ip";
 }
 
-function fieldForVoteType(
-  voteType: VoteType
-):
-  | "votes_originality"
-  | "votes_execution"
-  | "votes_favorite"
-  | "votes_potential"
-  | "votes_technical"
-  | "want_more_count" {
-  switch (voteType) {
-    case "originality":
-      return "votes_originality";
-    case "execution":
-      return "votes_execution";
-    case "favorite":
-      return "votes_favorite";
-    case "potential":
-      return "votes_potential";
-    case "technical":
-      return "votes_technical";
-    case "want_more":
-      return "want_more_count";
-  }
-}
-
 export async function POST(req: NextRequest) {
+  const voteSecret = getVoteSecret();
+  if (!voteSecret) {
+    return NextResponse.json(
+      {
+        error:
+          "Le service de vote est temporairement indisponible (configuration serveur manquante).",
+      },
+      { status: 503 }
+    );
+  }
+
   let body: { projectId?: string; voteType?: string };
   try {
     body = await req.json();
@@ -121,16 +113,19 @@ export async function POST(req: NextRequest) {
   }
 
   if (!voterId) {
-    let cookieToken = verifySignedCookie(req.cookies.get(COOKIE_NAME)?.value);
+    let cookieToken = verifySignedCookie(
+      req.cookies.get(COOKIE_NAME)?.value,
+      voteSecret
+    );
     if (!cookieToken) {
       cookieToken = crypto.randomUUID();
-      cookieToSet = `${cookieToken}.${signToken(cookieToken)}`;
+      cookieToSet = `${cookieToken}.${signToken(cookieToken, voteSecret)}`;
     }
     const ip = extractClientIp(req);
     const ua = req.headers.get("user-agent") || "unknown-ua";
     const hash = crypto
       .createHash("sha256")
-      .update(`${VOTE_SECRET}|${ip}|${ua}|${cookieToken}`)
+      .update(`${voteSecret}|${ip}|${ua}|${cookieToken}`)
       .digest("hex");
     voterId = `guest:${hash}`;
   }
