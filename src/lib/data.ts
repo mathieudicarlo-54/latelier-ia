@@ -50,7 +50,8 @@ export async function getProjectBySlug(
       .from("comments")
       .select("*")
       .eq("project_id", project.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(50);
 
     return {
       project: project as Project,

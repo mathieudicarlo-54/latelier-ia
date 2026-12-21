@@ -55,6 +55,9 @@ type ActiveTab = "explore" | "submit" | "admin";
 const THEME_STORAGE_KEY = "atelier-ia-theme";
 
 const BANNED_MESSAGE = "Ton compte a été bloqué par la modération.";
+const GALLERY_PAGE_SIZE = 12;
+const COMMENTS_PAGE_SIZE = 10;
+const PROJECTS_FETCH_LIMIT = 500;
 
 export default function AtelierApp() {
   const demoMode = !isSupabaseConfigured();
@@ -111,6 +114,9 @@ export default function AtelierApp() {
   }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(!demoMode);
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
+  const [commentsHasMore, setCommentsHasMore] = useState<Record<string, boolean>>({});
+  const [galleryLimit, setGalleryLimit] = useState(GALLERY_PAGE_SIZE);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -168,20 +174,43 @@ export default function AtelierApp() {
     const fetchAll = async (isAdminUser: boolean) => {
       setLoadingData(true);
       try {
-        const [{ data: projData }, { data: commData }] = await Promise.all([
-          supabase
-            .from("projects")
-            .select("*")
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("comments")
-            .select("*")
-            .order("created_at", { ascending: false }),
-        ]);
+        // Requête bornée : au plus PROJECTS_FETCH_LIMIT fiches (classement exact dans cette limite)
+        const { data: projData } = await supabase
+          .from("projects")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .range(0, PROJECTS_FETCH_LIMIT - 1);
+        const fetched = (projData as Project[]) || [];
 
         // Toujours refléter exactement l'état de Supabase, même si vide []
-        setProjects((projData as Project[]) || []);
-        setComments((commData as CommentItem[]) || []);
+        setProjects(fetched);
+
+        // Compteurs de commentaires légers (project_id uniquement), sans charger les textes
+        const approvedIds = fetched.filter((p) => p.status === "approved").map((p) => p.id);
+        const counts: Record<string, number> = {};
+        if (approvedIds.length > 0) {
+          const { data: countRows } = await supabase
+            .from("comments")
+            .select("project_id")
+            .in("project_id", approvedIds)
+            .limit(10000);
+          for (const row of (countRows as { project_id: string }[]) || []) {
+            counts[row.project_id] = (counts[row.project_id] || 0) + 1;
+          }
+        }
+        setCommentCounts(counts);
+
+        // Les commentaires complets ne sont chargés qu'à la demande (modale) ; l'admin reçoit les 200 plus récents
+        if (isAdminUser) {
+          const { data: commData } = await supabase
+            .from("comments")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(200);
+          setComments((commData as CommentItem[]) || []);
+        } else {
+          setComments([]);
+        }
 
         if (isAdminUser) {
           const { data: repData } = await supabase
@@ -230,6 +259,40 @@ export default function AtelierApp() {
     }
     return map;
   }, [comments]);
+
+  const commentCountFor = (projectId: string) =>
+    Math.max(commentCounts[projectId] || 0, (commentsByProject[projectId] || []).length);
+
+  // Chargement des commentaires à la demande (page de COMMENTS_PAGE_SIZE)
+  const loadProjectComments = async (projectId: string, offset: number) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data, count } = await supabase
+      .from("comments")
+      .select("*", { count: "exact" })
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + COMMENTS_PAGE_SIZE - 1);
+    const rows = (data as CommentItem[]) || [];
+    setComments((prev) => {
+      const seen = new Set(prev.map((c) => c.id));
+      return [...prev, ...rows.filter((c) => !seen.has(c.id))];
+    });
+    if (typeof count === "number") {
+      setCommentCounts((prev) => ({ ...prev, [projectId]: count }));
+      setCommentsHasMore((prev) => ({ ...prev, [projectId]: offset + rows.length < count }));
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedProjectId || demoMode) return;
+    void loadProjectComments(selectedProjectId, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProjectId]);
+
+  useEffect(() => {
+    setGalleryLimit(GALLERY_PAGE_SIZE);
+  }, [selectedCategory, searchQuery, sortMode]);
 
   const approvedProjects = useMemo(
     () => projects.filter((p) => p.status === "approved"),
@@ -380,6 +443,7 @@ export default function AtelierApp() {
       if (error) throw new Error(error.message);
       if (data) {
         setComments((prev) => [data as CommentItem, ...prev]);
+        setCommentCounts((prev) => ({ ...prev, [projectId]: (prev[projectId] || 0) + 1 }));
       }
       return;
     }
@@ -407,6 +471,13 @@ export default function AtelierApp() {
       if (!data || data.length === 0) {
         throw new Error("Suppression refusée (droits insuffisants).");
       }
+    }
+    const removed = comments.find((c) => c.id === commentId);
+    if (removed) {
+      setCommentCounts((prev) => ({
+        ...prev,
+        [removed.project_id]: Math.max(0, (prev[removed.project_id] || 1) - 1),
+      }));
     }
     setComments((prev) => prev.filter((c) => c.id !== commentId));
   };
@@ -1092,7 +1163,7 @@ export default function AtelierApp() {
                       <ProjectCard
                         key={`featured-${project.id}`}
                         project={project}
-                        commentCount={(commentsByProject[project.id] || []).length}
+                        commentCount={commentCountFor(project.id)}
                         votedKeys={votedKeys}
                         onCastVote={handleCastVote}
                         onSelect={(p) => setSelectedProjectId(p.id)}
@@ -1249,11 +1320,11 @@ export default function AtelierApp() {
               </div>
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleProjects.map((project) => (
+                {visibleProjects.slice(0, galleryLimit).map((project) => (
                   <ProjectCard
                     key={project.id}
                     project={project}
-                    commentCount={(commentsByProject[project.id] || []).length}
+                    commentCount={commentCountFor(project.id)}
                     votedKeys={votedKeys}
                     onCastVote={handleCastVote}
                     onSelect={(p) => setSelectedProjectId(p.id)}
@@ -1261,6 +1332,17 @@ export default function AtelierApp() {
                     totalVotes={getTotalScore(project)}
                   />
                 ))}
+              </div>
+            )}
+            {!loadingData && visibleProjects.length > galleryLimit && (
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setGalleryLimit((n) => n + GALLERY_PAGE_SIZE)}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                >
+                  Voir plus de créations ({visibleProjects.length - galleryLimit})
+                </button>
               </div>
             )}
           </>
@@ -1333,6 +1415,14 @@ export default function AtelierApp() {
         <ProjectModal
           project={selectedProject}
           comments={commentsByProject[selectedProject.id] || []}
+          totalComments={commentCountFor(selectedProject.id)}
+          hasMoreComments={Boolean(commentsHasMore[selectedProject.id])}
+          onLoadMoreComments={() =>
+            loadProjectComments(
+              selectedProject.id,
+              (commentsByProject[selectedProject.id] || []).length
+            )
+          }
           votedKeys={votedKeys}
           defaultAuthorName={user?.name || ""}
           onClose={() => setSelectedProjectId(null)}

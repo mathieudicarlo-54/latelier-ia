@@ -51,7 +51,8 @@ export async function uploadMediaFile(file: File, folder: MediaFolder): Promise<
     throw new Error("Tu dois être connecté pour envoyer un fichier.");
   }
 
-  const path = `${folder}/${Date.now()}-${safeFileName(file.name)}`;
+  // Chemin rangé par propriétaire : <userId>/<dossier>/<horodatage>-<nom>
+  const path = `${sessionData.session.user.id}/${folder}/${Date.now()}-${safeFileName(file.name)}`;
   const { error } = await supabase.storage
     .from("media")
     .upload(path, file, { upsert: false, contentType: file.type, cacheControl: "3600" });

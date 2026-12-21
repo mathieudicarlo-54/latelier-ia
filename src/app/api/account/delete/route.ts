@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,64 @@ function extractMediaStoragePath(rawUrl?: string | null): string | null {
       return withoutQuery.replace(/^\/+/, "") || null;
     }
   }
+}
+
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AdminClient = SupabaseClient<any, any, any>;
+type MediaBucket = ReturnType<AdminClient["storage"]["from"]>;
+
+// Normalise un chemin Storage et refuse toute traversée de dossier
+function normalizeStoragePath(p: string | null): string | null {
+  if (!p) return null;
+  const parts = p.split("/").filter((seg) => seg.length > 0);
+  if (parts.length === 0 || parts.some((seg) => seg === ".." || seg === ".")) return null;
+  return parts.join("/");
+}
+
+function namesFrom(rows: unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((r) => normalizeStoragePath(typeof (r as { name?: unknown })?.name === "string" ? (r as { name: string }).name : null))
+    .filter((n): n is string => Boolean(n));
+}
+
+// Fichiers du bucket "media" dont l'utilisateur est réellement propriétaire (storage.objects.owner_id / owner)
+async function listOwnedMediaPaths(admin: AdminClient, userId: string): Promise<Set<string>> {
+  const owned = new Set<string>();
+  // 1) Fonction SQL dédiée (security definer, service_role uniquement) si elle est installée
+  try {
+    const { data, error } = await admin.rpc("list_owned_media_paths", { p_user_id: userId });
+    if (!error) {
+      namesFrom(data).forEach((n) => owned.add(n));
+      return owned;
+    }
+  } catch {}
+  // 2) Accès direct au schéma storage (owner_id en text, puis owner en uuid)
+  for (const column of ["owner_id", "owner"]) {
+    try {
+      const { data, error } = await admin
+        .schema("storage")
+        .from("objects")
+        .select("name")
+        .eq("bucket_id", "media")
+        .eq(column, userId);
+      if (!error) namesFrom(data).forEach((n) => owned.add(n));
+    } catch {}
+  }
+  return owned;
+}
+
+async function listFolderRecursive(bucket: MediaBucket, prefix: string, depth: number): Promise<string[]> {
+  if (depth > 4) return [];
+  const out: string[] = [];
+  const { data } = await bucket.list(prefix, { limit: 1000 });
+  for (const entry of data || []) {
+    const full = `${prefix}/${entry.name}`;
+    if (entry.id) out.push(full);
+    else out.push(...(await listFolderRecursive(bucket, full, depth + 1)));
+  }
+  return out;
 }
 
 export async function POST(req: NextRequest) {
@@ -66,44 +124,34 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 1. Nettoyage complet Storage (URLs exactes des créations + préfixes userId, non bloquant)
+  // 1. Nettoyage Storage strictement limité aux fichiers appartenant à l'utilisateur (non bloquant)
   try {
-    const pathsToRemove = new Set<string>();
+    const bucket = admin.storage.from("media");
+    const owned = await listOwnedMediaPaths(admin, user.id);
+    const toRemove = new Set<string>(owned);
 
+    // a) Dossier personnel <userId>/... (nouveau format d'upload), parcouru récursivement
+    for (const p of await listFolderRecursive(bucket, user.id, 0)) toRemove.add(p);
+
+    // b) Médias référencés par ses créations : supprimés UNIQUEMENT si la propriété est prouvée
     const { data: userProjects } = await admin
       .from("projects")
       .select("cover_url, video_url, audio_url")
       .eq("creator_id", user.id);
-
     for (const proj of userProjects || []) {
-      const candidates = [proj.cover_url, proj.video_url, proj.audio_url];
-      for (const candidate of candidates) {
-        const storagePath = extractMediaStoragePath(candidate);
-        if (storagePath) pathsToRemove.add(storagePath);
-      }
-    }
-
-    const bucket = admin.storage.from("media");
-    const { data: roots } = await bucket.list("", { limit: 100 });
-    const folders = (roots || []).filter((e) => !e.id).map((e) => e.name);
-    for (const folder of folders) {
-      const { data: files } = await bucket.list(folder, {
-        limit: 1000,
-        search: user.id,
-      });
-      for (const f of files || []) {
-        if (f.id && (f.name.startsWith(user.id) || folder === user.id)) {
-          pathsToRemove.add(`${folder}/${f.name}`);
+      for (const candidate of [proj.cover_url, proj.video_url, proj.audio_url]) {
+        const storagePath = normalizeStoragePath(extractMediaStoragePath(candidate));
+        if (!storagePath) continue;
+        if (owned.has(storagePath) || storagePath.startsWith(`${user.id}/`)) {
+          toRemove.add(storagePath);
         }
       }
     }
 
-    const allPaths = Array.from(pathsToRemove);
+    const allPaths = Array.from(toRemove);
     for (let i = 0; i < allPaths.length; i += 100) {
       const chunk = allPaths.slice(i, i + 100);
-      if (chunk.length > 0) {
-        await bucket.remove(chunk);
-      }
+      if (chunk.length > 0) await bucket.remove(chunk);
     }
   } catch {
     // Nettoyage best-effort : ne bloque jamais la suppression du compte

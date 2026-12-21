@@ -592,82 +592,18 @@ create policy "media_admin_delete"
   on storage.objects for delete to authenticated
   using (bucket_id = 'media' and public.is_admin());
 
--- 10. (Optionnel) Pre-remplir avec les 4 creations STRALYKO (compteurs honnetement a 0)
-insert into public.projects (
-  id, slug, title, category, pitch, description, ai_tools,
-  creator_name, creator_slug, identity,
-  cover_url, cover_variant, audio_url, project_url, featured, status
-) values
-(
-  '11111111-1111-4111-8111-111111111101',
-  'projet-ferraille',
-  'Projet Ferraille v0.7.10',
-  'jeux-video',
-  'Un monde ouvert en 3D entre désert, ville et fête foraine complète avec un petit train sur rails et 4 gares jouables.',
-  'Créé en duo père-fils avec l''aide de l''IA : explore un grand territoire en voiture ou à pied, récupère de la ferraille, découvre la fête foraine illuminée (Grande Roue, Bateau Pirate, chapiteau de cirque, mini-jeux à tickets) et monte à bord du petit train qui fait toute la boucle sur 4 gares.',
-  array['Grok', 'Three.js', 'WebGL', 'HTML5'],
-  'STRALYKO',
-  'stralyko',
-  '{"concept":"Imaginé par un duo père-fils","production":"Générée avec l''IA (pilotage humain)","graphics":"Générés avec l''IA (Three.js / WebGL)","art_direction":"Humaine","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
-  '/demos/ferraille-train.png',
-  'ferraille',
-  null,
-  '',
-  true,
-  'approved'
-),
-(
-  '11111111-1111-4111-8111-111111111102',
-  'creation-musicale-ia',
-  'Création musicale IA (3 min)',
-  'musiques',
-  'Un morceau original de 3 minutes généré par IA, directement écoutable en un clic pour recueillir vos avis.',
-  'Premier morceau publié sur L''Atelier IA ! Lance la lecture directement depuis la carte ou cette fiche pour écouter l''ambiance complète, puis partage en commentaire ce que t''évoquent le rythme et la mélodie.',
-  array['IA Audio', 'Mastering IA'],
-  'STRALYKO',
-  'stralyko',
-  '{"concept":"Direction & intention humaines","production":"Générée avec l''IA","graphics":"Visuel généré par code","art_direction":"Humaine","testing":"Écoute & sélection humaines","pricing":"Gratuit"}'::jsonb,
-  null,
-  'music-stralyko',
-  '/demos/morceau-stralyko.mp3',
-  '',
-  true,
-  'approved'
-),
-(
-  '11111111-1111-4111-8111-111111111103',
-  'lumo-les-ames-egarees',
-  'Lumo — Les Âmes égarées',
-  'jeux-video',
-  'Un jeu d''aventure tout doux façon pâte à modeler, imaginé en duo père-fils : héros, pouvoirs et créatures fantastiques.',
-  'Né d''une imagination débordante et concrétisé grâce à l''IA : chaque personnage, attaque et décor suit une direction artistique « jouet en argile » colorée et bienveillante, jouable à la manette en famille.',
-  array['Grok', 'Génération 2D/3D IA', 'WebGL'],
-  'STRALYKO',
-  'stralyko',
-  '{"concept":"Imaginé en duo père-fils (STRALYKO)","production":"Générée avec l''IA","graphics":"Générés avec l''IA (style pâte à modeler)","art_direction":"Humaine","testing":"Humains (en famille à la manette)","pricing":"Gratuit"}'::jsonb,
-  null,
-  'lumo',
-  null,
-  '',
-  true,
-  'approved'
-),
-(
-  '11111111-1111-4111-8111-111111111104',
-  'boum-ville-3d',
-  'BOUM VILLE 3D',
-  'jeux-video',
-  'Un bac à sable 3D nerveux où l''on construit, explore et déclenche des réactions en chaîne explosives en toute liberté.',
-  'Un terrain de jeu 3D pensé pour le plaisir immédiat à la manette : physique fun, destructions spectaculaires et sessions rapides entre amis ou en famille.',
-  array['Grok', 'Three.js', 'Physique 3D'],
-  'STRALYKO',
-  'stralyko',
-  '{"concept":"Humain (STRALYKO)","production":"Générée avec l''IA","graphics":"Générés avec l''IA (3D WebGL)","art_direction":"Humaine","testing":"Humains","pricing":"Gratuit"}'::jsonb,
-  null,
-  'boumville',
-  null,
-  '',
-  false,
-  'approved'
-)
-on conflict (id) do nothing;
+-- Liste des fichiers "media" appartenant a un utilisateur (utilise par la suppression de compte, service_role uniquement)
+create or replace function public.list_owned_media_paths(p_user_id uuid)
+returns table(name text)
+language sql stable security definer set search_path = public, storage as $$
+  select o.name
+  from storage.objects o
+  where o.bucket_id = 'media'
+    and (o.owner = p_user_id or o.owner_id = p_user_id::text);
+$$;
+
+revoke all on function public.list_owned_media_paths(uuid) from public, anon, authenticated;
+grant execute on function public.list_owned_media_paths(uuid) to service_role;
+
+-- 10. Donnees de demonstration volontairement omises : relancer ce script ne reintroduit jamais de creations en production.
+

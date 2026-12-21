@@ -34,6 +34,9 @@ interface ProjectModalProps {
   canManage?: boolean;
   canModerateComments?: boolean;
   onDeleteComment?: (commentId: string) => Promise<void>;
+  totalComments?: number;
+  hasMoreComments?: boolean;
+  onLoadMoreComments?: () => Promise<void> | void;
   onEdit?: () => void;
   onDelete?: (projectId: string) => Promise<void>;
   project: Project;
@@ -78,6 +81,9 @@ export default function ProjectModal({
   canManage = false,
   canModerateComments = false,
   onDeleteComment,
+  totalComments,
+  hasMoreComments = false,
+  onLoadMoreComments,
   onEdit,
   onDelete,
 }: ProjectModalProps) {
@@ -334,7 +340,7 @@ export default function ProjectModal({
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-white">
                   <MessageCircle className="h-5 w-5" style={{ color: cat.color }} />
-                  <span>Avis & retours humains ({comments.length})</span>
+                  <span>Avis & retours humains ({Math.max(totalComments ?? 0, comments.length)})</span>
                 </h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   Mode invité ouvert
@@ -428,6 +434,15 @@ export default function ProjectModal({
                       </p>
                     </div>
                   ))
+                )}
+                {hasMoreComments && onLoadMoreComments && (
+                  <button
+                    type="button"
+                    onClick={() => void onLoadMoreComments()}
+                    className="w-full rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    Afficher plus de commentaires
+                  </button>
                 )}
               </div>
             </div>

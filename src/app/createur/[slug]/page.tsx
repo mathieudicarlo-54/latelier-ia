@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight, Heart, Layers, Sparkles } from "lucide-react";
 import { getCreatorBySlug } from "@/lib/data";
 import { CATEGORY_MAP } from "@/lib/types";
 import ProjectCover from "@/components/ProjectCover";
+import { SITE_URL, serializeJsonLd } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,11 @@ export async function generateMetadata({
   return {
     title: `${data.profile.name} — Profil créateur | L'Atelier IA`,
     description: data.profile.bio,
+    alternates: {
+      canonical: `/createur/${encodeURIComponent(slug)}`,
+    },
     openGraph: {
+      url: `${SITE_URL}/createur/${encodeURIComponent(slug)}`,
       title: `${data.profile.name} sur L'Atelier IA`,
       description: data.profile.bio,
       type: "profile",
@@ -50,8 +55,37 @@ export default async function CreatorPage({ params }: PageProps) {
     0
   );
 
+  const pageUrl = `${SITE_URL}/createur/${encodeURIComponent(slug)}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        url: pageUrl,
+        inLanguage: "fr-FR",
+        mainEntity: {
+          "@type": "Person",
+          name: profile.name,
+          description: profile.bio,
+          url: pageUrl,
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Accueil", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: profile.name, item: pageUrl },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <Link
