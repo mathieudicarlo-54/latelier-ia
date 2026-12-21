@@ -71,11 +71,11 @@ export default function ProjectCard({
           coverVariant={project.cover_variant}
         />
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+        <div className="pointer-events-none absolute z-20 inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
 
         {rank !== undefined && (
           <div
-            className={`absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold shadow-sm backdrop-blur-sm ${
+            className={`absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold shadow-sm backdrop-blur-sm ${
               RANK_STYLES[rank] || "border-white/20 bg-black/55 text-white"
             }`}
             title={`Classement : #${rank} — ${rankVotes ?? 0} vote${(rankVotes ?? 0) > 1 ? "s" : ""}`}
@@ -89,7 +89,7 @@ export default function ProjectCard({
         )}
 
         {/* Top Badges */}
-        <div className={`absolute left-3 top-3 flex flex-wrap items-center gap-1.5 ${rank !== undefined ? "right-28" : "right-3"}`}>
+        <div className={`absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 ${rank !== undefined ? "right-28" : "right-3"}`}>
           <span
             style={{ backgroundColor: cat.color }}
             className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white shadow-sm"
@@ -108,7 +108,7 @@ export default function ProjectCard({
         </div>
 
         {/* Creator Link */}
-        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-xs text-white/90">
+        <div className="absolute bottom-2.5 z-20 left-3 right-3 flex items-center justify-between gap-2 text-xs text-white/90">
           <Link
             href={`/createur/${project.creator_slug || "stralyko"}`}
             onClick={(e) => e.stopPropagation()}

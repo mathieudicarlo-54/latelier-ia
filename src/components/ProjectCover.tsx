@@ -23,14 +23,23 @@ export default function ProjectCover({
 
   if (coverUrl && !imgFailed) {
     return (
-      <img
-        src={coverUrl}
-        alt={title}
-        onError={() => setImgFailed(true)}
-        loading="lazy"
-        className={`h-full w-full object-cover transition-transform duration-500 ease-smooth group-hover:scale-[1.04] ${className}`}
-      />
-    );
+      <div className="relative h-full w-full overflow-hidden bg-[#090814]">
+        <img
+          src={coverUrl}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/25" />
+        <img
+          src={coverUrl}
+          alt={title}
+          onError={() => setImgFailed(true)}
+          loading="lazy"
+          className={`relative z-10 h-full w-full object-contain transition-transform duration-300 ease-smooth group-hover:scale-[1.03] ${className}`}
+        />
+      </div>    );
   }
 
   const renderFallback = () => {
