@@ -1085,7 +1085,7 @@ export default function AtelierApp() {
   const adminBadgeCount = pendingCount + openReportsCount + openPrivacyCount + openStorageCleanupCount;
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#090814] dark:text-slate-100">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-[#F8F7FC] text-[#14112E] transition-colors duration-300 dark:bg-[#080716] dark:text-slate-100">
       {showConfirmedBanner && (
         <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
           <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-emerald-400/30 dark:bg-[#0d1226]/95">
@@ -1112,7 +1112,7 @@ export default function AtelierApp() {
         </div>
       )}
       {/* Sticky Glass Header — 100% responsive mobile (375px) + desktop */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white dark:border-white/10 dark:bg-[#090814] md:bg-white/85 md:backdrop-blur-xl md:dark:bg-[#090814]/85">
+      <header className="sticky top-0 z-40 border-b border-indigo-950/10 bg-[#F8F7FC]/95 dark:border-indigo-400/15 dark:bg-[#080716]/95 md:bg-[#F8F7FC]/80 md:backdrop-blur-xl md:dark:bg-[#080716]/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           {/* Brand */}
           <button
@@ -1122,21 +1122,26 @@ export default function AtelierApp() {
             className="flex min-w-0 shrink-0 items-center gap-2 text-left transition hover:opacity-95"
           >
             <img
+              src="/brand/songevia-horizontal-dark.svg"
+              alt="SONGEVIA"
+              className="block h-9 w-auto dark:hidden sm:h-11"
+            />
+            <img
               src="/brand/songevia-horizontal.svg"
               alt="SONGEVIA"
-              className="h-9 w-auto rounded-lg bg-[#090814] px-1.5 py-0.5 dark:bg-transparent dark:p-0 sm:h-11"
+              className="hidden h-9 w-auto dark:block sm:h-11"
             />
           </button>
 
           {/* Desktop Center Nav (md+) */}
-          <nav className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/5 md:flex">
+          <nav className="hidden items-center gap-1 rounded-full border border-indigo-950/10 bg-white/80 p-1 shadow-sm dark:border-indigo-400/15 dark:bg-[#13112B]/80 md:flex">
             <button
               type="button"
               onClick={() => selectTab("explore")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 activeTab === "explore"
-                  ? "bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm shadow-violet-600/25"
+                  : "text-indigo-950/70 hover:text-[#14112E] dark:text-indigo-200/80 dark:hover:text-white"
               }`}
             >
               <Compass className="h-4 w-4" />
@@ -1146,10 +1151,10 @@ export default function AtelierApp() {
             <button
               type="button"
               onClick={() => selectTab("submit")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 activeTab === "submit"
-                  ? "bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm shadow-violet-600/25"
+                  : "text-indigo-950/70 hover:text-[#14112E] dark:text-indigo-200/80 dark:hover:text-white"
               }`}
             >
               <PlusCircle className="h-4 w-4" />
@@ -1183,7 +1188,7 @@ export default function AtelierApp() {
               type="button"
               onClick={toggleTheme}
               aria-label="Changer de thème clair ou sombre"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-950/10 bg-white/90 text-indigo-950 transition hover:border-violet-400/50 hover:bg-violet-50 dark:border-indigo-400/20 dark:bg-[#13112B]/80 dark:text-indigo-100 dark:hover:border-violet-400/45 dark:hover:bg-[#1B173D]"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" />
@@ -1218,7 +1223,7 @@ export default function AtelierApp() {
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-indigo-950/10 bg-[#14112E] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700 dark:border-indigo-300/25 dark:bg-white dark:text-[#14112E] dark:hover:bg-indigo-100"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Compte</span>
@@ -1245,7 +1250,7 @@ export default function AtelierApp() {
 
         {/* Mobile Drawer Menu (< md) */}
         {mobileMenuOpen && (
-          <div className="border-t border-slate-200/80 bg-white px-4 py-3 dark:border-white/10 dark:bg-[#0b0f21] md:hidden">
+          <div className="border-t border-indigo-950/10 bg-[#F8F7FC] px-4 py-3 dark:border-indigo-400/15 dark:bg-[#0D0B1F] md:hidden">
             <div className="flex flex-col gap-1.5">
               <button
                 type="button"
@@ -1369,45 +1374,45 @@ export default function AtelierApp() {
 
       {/* Hero Banner */}
       {activeTab === "explore" && (
-        <section className="relative isolate z-0 overflow-hidden border-b border-slate-200/70 dark:border-white/10">
+        <section className="relative isolate z-0 overflow-hidden border-b border-indigo-950/10 dark:border-indigo-400/15">
           <div aria-hidden="true" className="aurora-css pointer-events-none absolute inset-0 md:hidden" />
           <div className="pointer-events-none absolute inset-0 hidden md:block">
             <AuroraCanvas theme={theme} />
           </div>
 
-          <div className="relative mx-auto max-w-7xl px-4 py-12 text-center sm:px-6 sm:py-20">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-violet-300/60 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm md:backdrop-blur-md dark:border-violet-400/25 dark:bg-[#13102a]/80 dark:text-slate-100">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <div className="relative mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 sm:py-24">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-violet-500/25 bg-white/85 px-4 py-1.5 text-xs font-semibold text-[#14112E] shadow-sm shadow-violet-500/10 md:backdrop-blur-md dark:border-indigo-400/25 dark:bg-[#13112B]/80 dark:text-indigo-100">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-300" />
               <span className="truncate">
                 SONGEVIA · Transparence 100 % IA · 8 catégories
               </span>
             </div>
 
-            <h1 className="mx-auto mt-5 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-6xl">
+            <h1 className="mx-auto mt-6 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-[#14112E] dark:text-white sm:text-5xl lg:text-6xl">
               L&apos;idée est humaine.{" "}
-              <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-sky-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-violet-600 via-blue-600 to-sky-500 bg-clip-text text-transparent dark:from-violet-400 dark:via-blue-400 dark:to-sky-300">
                 L&apos;IA lui donne vie.
               </span>
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+            <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-indigo-950/75 dark:text-indigo-100/80 sm:text-lg">
               Vous l&apos;avez imaginé. L&apos;IA vous a aidé à le créer.{" "}
-              <span className="font-semibold text-slate-900 dark:text-white">SONGEVIA</span>{" "}
+              <span className="font-semibold text-[#14112E] dark:text-white">SONGEVIA</span>{" "}
               vous permet de le partager.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
               <button
                 type="button"
                 onClick={() => selectTab("submit")}
-                className="inline-flex items-center gap-2 rounded-full border border-amber-300/25 bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
+                className="inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/35 transition duration-200 hover:scale-[1.02] hover:shadow-violet-500/45 hover:brightness-110 active:scale-[0.98]"
               >
                 <PlusCircle className="h-4 w-4 text-amber-300" />
                 Proposer ma création
               </button>
               <a
                 href="#galerie"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/80 px-5 py-3 text-sm font-semibold text-slate-800 md:backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                className="inline-flex items-center gap-2 rounded-full border border-indigo-950/15 bg-white/85 px-6 py-3 text-sm font-semibold text-[#14112E] shadow-sm transition hover:border-violet-400/50 hover:bg-white md:backdrop-blur-md dark:border-indigo-400/25 dark:bg-[#13112B]/75 dark:text-indigo-50 dark:hover:border-violet-400/50 dark:hover:bg-[#1B173D]/90"
               >
                 {loadingData && totalApprovedCount === 0
                   ? "Explorer la galerie"
@@ -1461,18 +1466,18 @@ export default function AtelierApp() {
             {/* Filter & Search Bar */}
             <div className="mb-8 space-y-4">
               {/* 8 Category Pills */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("all")}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:py-2 sm:text-sm ${
                     selectedCategory === "all"
-                      ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-950"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+                      ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-md shadow-violet-600/25"
+                      : "border border-indigo-950/10 bg-white/90 text-indigo-950/80 hover:border-violet-400/45 hover:bg-violet-50/70 dark:border-indigo-400/15 dark:bg-[#13112B]/80 dark:text-indigo-200 dark:hover:border-violet-400/40 dark:hover:bg-[#1B173D]"
                   }`}
                 >
                   <span>Toutes</span>
-                  <span className="opacity-70">{approvedProjects.length}</span>
+                  <span className="opacity-75">{approvedProjects.length}</span>
                 </button>
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.id;
@@ -1490,10 +1495,10 @@ export default function AtelierApp() {
                             }
                           : undefined
                       }
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:py-2 sm:text-sm ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition sm:py-2 sm:text-sm ${
                         active
                           ? "text-white shadow-md"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                          : "border-indigo-950/10 bg-white/90 text-indigo-950/85 hover:border-violet-400/45 hover:bg-violet-50/70 dark:border-indigo-400/15 dark:bg-[#13112B]/80 dark:text-indigo-100 dark:hover:border-violet-400/40 dark:hover:bg-[#1B173D]"
                       }`}
                     >
                       {!active && (
@@ -1512,17 +1517,17 @@ export default function AtelierApp() {
               {/* Search + Sort */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative w-full sm:max-w-sm">
-                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-indigo-400" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Rechercher une création, un créateur..."
-                    className="w-full rounded-full border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    className="w-full rounded-full border border-indigo-950/10 bg-white/95 py-2 pl-10 pr-4 text-sm text-[#14112E] placeholder:text-slate-400 shadow-sm transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-indigo-400/15 dark:bg-[#13112B]/85 dark:text-white dark:placeholder:text-indigo-200/45 dark:focus:border-violet-400"
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5 sm:rounded-full">
+                <div className="flex flex-wrap gap-1 rounded-2xl border border-indigo-950/10 bg-white/90 p-1 shadow-sm dark:border-indigo-400/15 dark:bg-[#13112B]/80 sm:rounded-full">
                   {(
                     [
                       { id: "ranking", label: "Classement" },
@@ -1536,14 +1541,16 @@ export default function AtelierApp() {
                       key={s.id}
                       type="button"
                       onClick={() => setSortMode(s.id)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                         sortMode === s.id
-                          ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
-                          : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                          ? "bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm shadow-violet-600/25"
+                          : "text-indigo-950/75 hover:text-[#14112E] dark:text-indigo-200/80 dark:hover:text-white"
                       }`}
                     >
-                      {s.id === "ranking" && <Trophy className="h-3.5 w-3.5" />}
-                      {s.label}
+                      {s.id === "ranking" && (
+                        <Trophy className={`h-3.5 w-3.5 ${sortMode === s.id ? "text-amber-300" : "text-amber-500 dark:text-amber-400"}`} />
+                      )}
+                      <span>{s.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1678,25 +1685,30 @@ export default function AtelierApp() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-12 border-t border-slate-200/70 py-10 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+      <footer className="mt-16 border-t border-indigo-950/10 bg-white/50 py-12 text-xs text-slate-500 dark:border-indigo-400/15 dark:bg-[#0B091D]/70 dark:text-indigo-200/70">
         <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6">
-          <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
+          <div className="flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
             <div className="flex flex-col items-center sm:items-start">
+              <img
+                src="/brand/songevia-horizontal-dark.svg"
+                alt="SONGEVIA"
+                className="mb-2.5 block h-9 w-auto dark:hidden"
+              />
               <img
                 src="/brand/songevia-horizontal.svg"
                 alt="SONGEVIA"
-                className="mb-2 h-8 w-auto rounded-md bg-[#090814] px-1.5 py-0.5 dark:bg-transparent dark:p-0"
+                className="mb-2.5 hidden h-9 w-auto dark:block"
               />
-              <p className="font-display text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <p className="font-display text-sm font-semibold text-[#14112E] dark:text-white">
                 L&apos;idée est humaine. L&apos;IA lui donne vie.
               </p>
-              <p className="mt-1">
+              <p className="mt-1 text-slate-600 dark:text-indigo-200/75">
                 Vous l&apos;avez imaginé. L&apos;IA vous a aidé à le créer. SONGEVIA vous permet de le partager.
               </p>
             </div>
             <Link
               href="/a-propos"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-violet-400 hover:text-violet-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-violet-400/50 dark:hover:text-violet-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-950/12 bg-white px-4 py-2 text-xs font-semibold text-[#14112E] shadow-sm transition hover:border-violet-400/60 hover:text-violet-600 dark:border-indigo-400/20 dark:bg-[#13112B]/90 dark:text-indigo-100 dark:hover:border-violet-400/50 dark:hover:text-sky-300"
             >
               Comment publier &amp; FAQ
             </Link>

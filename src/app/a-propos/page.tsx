@@ -131,13 +131,13 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070812] text-slate-100">
+    <div className="min-h-screen bg-[#080716] text-slate-100">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070812]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080716]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <Link
             href="/"
@@ -149,7 +149,7 @@ export default function AboutPage() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
           >
             <PlusCircle className="h-3.5 w-3.5" />
             <span>Proposer ma création</span>
@@ -173,14 +173,14 @@ export default function AboutPage() {
         </nav>
 
         {/* Concept Hero */}
-        <section className="relative overflow-hidden rounded-3xl border border-violet-500/25 bg-gradient-to-br from-violet-950/50 via-slate-900/90 to-cyan-950/40 p-6 sm:p-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+        <section className="relative overflow-hidden rounded-3xl border border-violet-500/25 bg-gradient-to-br from-violet-950/60 via-[#13112B]/90 to-blue-950/45 p-6 sm:p-10">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
             <BadgeCheck className="h-3.5 w-3.5" />
             <span>100 % IA assumé · 100 % tout public</span>
           </div>
           <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white sm:text-5xl">
             L&apos;idée est humaine.{" "}
-            <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-sky-300 bg-clip-text text-transparent">
               L&apos;IA lui donne vie.
             </span>
           </h1>
@@ -196,7 +196,7 @@ export default function AboutPage() {
 
         {/* Transparence */}
         <section className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="rounded-2xl border border-indigo-400/15 bg-[#13112B]/80 p-6">
             <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
               <ShieldCheck className="h-5 w-5" />
             </div>
@@ -211,7 +211,7 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="rounded-2xl border border-indigo-400/15 bg-[#13112B]/80 p-6">
             <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
               <Sparkles className="h-5 w-5" />
             </div>

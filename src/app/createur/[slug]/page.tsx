@@ -81,12 +81,12 @@ export default async function CreatorPage({ params }: PageProps) {
   };
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-[#F8F7FC] text-[#14112E] dark:bg-[#080716] dark:text-slate-100">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#080716]/85">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <Link
             href="/"
@@ -103,10 +103,10 @@ export default async function CreatorPage({ params }: PageProps) {
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         {/* Creator Header Card */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/75 sm:p-8">
+        <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm dark:border-indigo-400/15 dark:bg-[#13112B]/85 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-500 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
                 {profile.name.slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0">
@@ -171,9 +171,9 @@ export default async function CreatorPage({ params }: PageProps) {
                   <Link
                     key={p.id}
                     href={`/creation/${p.slug}`}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-violet-500/60 hover:shadow-lg dark:border-white/10 dark:bg-slate-900/75"
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-violet-500/60 hover:shadow-lg dark:border-indigo-400/15 dark:bg-[#13112B]/85"
                   >
-                    <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#080716]">
                       <ProjectCover
                         title={p.title}
                         category={p.category}

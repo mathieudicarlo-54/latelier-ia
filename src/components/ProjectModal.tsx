@@ -163,7 +163,7 @@ export default function ProjectModal({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-md sm:p-6"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#080716]/75 p-3 backdrop-blur-md sm:p-6"
         onClick={onClose}
         role="dialog"
         aria-modal="true"
@@ -171,7 +171,7 @@ export default function ProjectModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="animate-scale-in relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-white/15 dark:bg-slate-900"
+          className="animate-scale-in relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-white/15 dark:bg-[#13112B]"
         >
           {/* Close Button */}
           <button
@@ -184,7 +184,7 @@ export default function ProjectModal({
           </button>
 
           {/* Cover Header */}
-          <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+          <div className="relative aspect-video w-full overflow-hidden bg-[#080716]">
             <ProjectCover
               title={project.title}
               category={project.category}
@@ -369,7 +369,7 @@ export default function ProjectModal({
                       value={authorName}
                       onChange={(e) => setAuthorName(e.target.value)}
                       placeholder="Pseudo (optionnel — Invité)"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-[#080716]/60 dark:text-white"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -380,7 +380,7 @@ export default function ProjectModal({
                         value={content}
                         onChange={(e) => setContent(e.target.value)}
                         placeholder="Donne ton avis constructif sur l'idée, le rendu, ce qui t'a plu..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-[#080716]/60 dark:text-white"
                       />
                       <button
                         type="submit"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pause, Play, Volume2 } from "lucide-react";
 
 interface AudioPlayerProps {
@@ -8,9 +8,6 @@ interface AudioPlayerProps {
   compact?: boolean;
   accentColor?: string;
 }
-
-// Global event name so playing one track pauses any other playing track
-const AUDIO_PLAY_EVENT = "atelier-ia-audio-play";
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -22,25 +19,11 @@ function formatTime(sec: number): string {
 export default function AudioPlayer({
   src,
   compact = false,
-  accentColor = "#10B981",
 }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-
-  useEffect(() => {
-    const onOtherPlay = (e: Event) => {
-      const custom = e as CustomEvent<string>;
-      if (custom.detail !== instanceIdRef.current && audioRef.current) {
-        audioRef.current.pause();
-        setPlaying(false);
-      }
-    };
-    window.addEventListener(AUDIO_PLAY_EVENT, onOtherPlay);
-    return () => window.removeEventListener(AUDIO_PLAY_EVENT, onOtherPlay);
-  }, []);
 
   const togglePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -50,22 +33,20 @@ export default function AudioPlayer({
       el.pause();
       setPlaying(false);
     } else {
-      window.dispatchEvent(
-        new CustomEvent(AUDIO_PLAY_EVENT, { detail: instanceIdRef.current })
+      el.play().then(
+        () => setPlaying(true),
+        () => setPlaying(false)
       );
-      el.play()
-        .then(() => setPlaying(true))
-        .catch(() => setPlaying(false));
     }
   };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     e.stopPropagation();
-    const el = audioRef.current;
-    if (!el) return;
-    const next = Number(e.target.value);
-    el.currentTime = next;
-    setCurrentTime(next);
+    const val = Number(e.target.value);
+    if (audioRef.current) {
+      audioRef.current.currentTime = val;
+      setCurrentTime(val);
+    }
   };
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
@@ -73,7 +54,7 @@ export default function AudioPlayer({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-950/35 px-3 py-2 backdrop-blur-md dark:bg-emerald-950/45 ${
+      className={`flex items-center gap-3 rounded-xl border border-violet-500/20 bg-violet-50/90 px-3 py-2 backdrop-blur-md dark:border-indigo-400/20 dark:bg-[#191538]/90 ${
         compact ? "" : "p-3.5"
       }`}
     >
@@ -90,8 +71,7 @@ export default function AudioPlayer({
         type="button"
         onClick={togglePlay}
         aria-label={playing ? "Mettre en pause" : "Écouter l'extrait"}
-        style={{ backgroundColor: accentColor }}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-md transition-transform duration-200 hover:scale-105 active:scale-95"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-500 text-white shadow-md shadow-violet-600/30 transition-transform duration-200 hover:scale-105 hover:brightness-110 active:scale-95"
       >
         {playing ? (
           <Pause className="h-4 w-4 fill-current" />
@@ -101,21 +81,21 @@ export default function AudioPlayer({
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-emerald-100/90">
+        <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-indigo-950/90 dark:text-indigo-100/90">
           <span className="flex items-center gap-1.5 truncate">
-            <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+            <Volume2 className="h-3.5 w-3.5 text-violet-600 dark:text-sky-400" />
             {compact ? "Écouter la démo" : "Lecteur audio intégré"}
           </span>
-          <span className="tabular-nums text-emerald-200/80">
+          <span className="tabular-nums text-indigo-700/80 dark:text-indigo-200/80">
             {formatTime(currentTime)} / {duration ? formatTime(duration) : "3:00"}
           </span>
         </div>
 
         <div className="relative flex h-2 items-center">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-950/12 dark:bg-white/15">
             <div
-              className="h-full rounded-full transition-all duration-100"
-              style={{ width: `${progressPct}%`, backgroundColor: accentColor }}
+              className="h-full rounded-full bg-gradient-to-r from-violet-500 via-indigo-500 to-sky-400 transition-all duration-100"
+              style={{ width: `${progressPct}%` }}
             />
           </div>
           <input

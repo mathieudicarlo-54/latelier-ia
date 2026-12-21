@@ -162,13 +162,13 @@ export default async function CategoryPage({ params }: PageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#070812] text-slate-100">
+    <div className="min-h-screen bg-[#080716] text-slate-100">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070812]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080716]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <Link
             href="/"
@@ -205,7 +205,7 @@ export default async function CategoryPage({ params }: PageProps) {
           style={{
             borderColor: `${cat.color}40`,
           }}
-          className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-950 p-6 sm:p-8"
+          className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-[#13112B]/95 via-[#0E0C24]/90 to-[#080716] p-6 sm:p-8"
         >
           <div
             style={{ backgroundColor: cat.glow }}
@@ -282,7 +282,7 @@ export default async function CategoryPage({ params }: PageProps) {
                     href={`/creation/${p.slug}`}
                     className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 transition hover:-translate-y-1 hover:border-violet-400/40"
                   >
-                    <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#080716]">
                       <ProjectCover
                         title={p.title}
                         category={p.category}

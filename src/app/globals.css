@@ -5,6 +5,21 @@
 :root {
   --font-inter: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-space-grotesk: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --songevia-canvas: #f8f7fc;
+  --songevia-ink: #14112e;
+  --songevia-surface: rgba(255, 255, 255, 0.92);
+  --songevia-border: rgba(20, 17, 46, 0.1);
+  --songevia-violet: #7c3aed;
+  --songevia-blue: #2563eb;
+  --songevia-sky: #38bdf8;
+  --songevia-gold: #fbbf24;
+}
+
+html.dark {
+  --songevia-canvas: #080716;
+  --songevia-ink: #f1f5f9;
+  --songevia-surface: rgba(19, 17, 43, 0.8);
+  --songevia-border: rgba(129, 140, 248, 0.16);
 }
 
 html,
@@ -21,24 +36,41 @@ body {
 }
 
 /* Fond de page toujours peint (evite tout flash blanc du compositeur Android) */
-html { background-color: #f8fafc; }
-html.dark { background-color: #090814; }
-body { background-color: inherit; }
+html {
+  background-color: #f8f7fc;
+}
+html.dark {
+  background-color: #080716;
+}
+body {
+  background-color: inherit;
+}
 
-/* Aurora SONGEVIA en CSS pur : fiable sur mobile, utilisee sous md a la place du <canvas> */
+/* Masque la barre de defilement pour les filtres horizontaux mobiles */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Nebuleuse lumineuse SONGEVIA en CSS pur (mobile & fallback) */
 .aurora-css {
   background:
-    radial-gradient(60% 50% at 18% 30%, rgba(124, 58, 237, 0.26), transparent 70%),
-    radial-gradient(55% 45% at 85% 25%, rgba(37, 99, 235, 0.22), transparent 70%),
-    radial-gradient(40% 35% at 72% 18%, rgba(251, 191, 36, 0.12), transparent 65%),
-    radial-gradient(50% 45% at 50% 85%, rgba(147, 51, 234, 0.18), transparent 70%),
-    #f6f8ff;
+    radial-gradient(62% 54% at 16% 24%, rgba(124, 58, 237, 0.22), transparent 68%),
+    radial-gradient(58% 48% at 84% 26%, rgba(37, 99, 235, 0.18), transparent 68%),
+    radial-gradient(42% 36% at 62% 16%, rgba(56, 189, 248, 0.14), transparent 65%),
+    radial-gradient(28% 24% at 50% 14%, rgba(251, 191, 36, 0.12), transparent 62%),
+    radial-gradient(55% 45% at 50% 92%, rgba(79, 70, 229, 0.12), transparent 72%),
+    #f8f7fc;
 }
 html.dark .aurora-css {
   background:
-    radial-gradient(62% 52% at 18% 28%, rgba(124, 58, 237, 0.42), transparent 70%),
-    radial-gradient(58% 48% at 84% 24%, rgba(37, 99, 235, 0.36), transparent 70%),
-    radial-gradient(36% 32% at 74% 16%, rgba(251, 191, 36, 0.14), transparent 65%),
-    radial-gradient(50% 45% at 50% 85%, rgba(147, 51, 234, 0.28), transparent 70%),
-    #090814;
+    radial-gradient(64% 56% at 16% 24%, rgba(124, 58, 237, 0.44), transparent 68%),
+    radial-gradient(60% 50% at 84% 24%, rgba(37, 99, 235, 0.36), transparent 68%),
+    radial-gradient(44% 38% at 68% 36%, rgba(56, 189, 248, 0.18), transparent 65%),
+    radial-gradient(26% 22% at 52% 15%, rgba(251, 191, 36, 0.14), transparent 60%),
+    radial-gradient(55% 45% at 48% 92%, rgba(79, 70, 229, 0.28), transparent 72%),
+    #080716;
 }

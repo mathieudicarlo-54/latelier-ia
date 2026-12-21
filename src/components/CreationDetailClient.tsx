@@ -336,8 +336,8 @@ export default function CreationDetailClient({
   };
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#070914] dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#070914]/80">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-[#F8F7FC] text-[#14112E] dark:bg-[#080716] dark:text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#080716]/85">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
@@ -357,15 +357,15 @@ export default function CreationDetailClient({
       </header>
 
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900/80">
-          <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-indigo-400/15 dark:bg-[#13112B]/85">
+          <div className="relative aspect-video w-full overflow-hidden bg-[#080716]">
             <ProjectCover
               title={project.title}
               category={project.category}
               coverUrl={project.cover_url}
               coverVariant={project.cover_variant}
             />
-            <div className="pointer-events-none absolute z-20 inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900 via-slate-900/35 to-transparent" />
+            <div className="pointer-events-none absolute z-20 inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080716]/90 via-[#080716]/35 to-transparent" />
             <div className="absolute z-20 bottom-4 left-4 right-4 flex flex-wrap items-center gap-2">
               <span
                 style={{ backgroundColor: cat.color }}
@@ -534,7 +534,7 @@ export default function CreationDetailClient({
                     value={authorName}
                     onChange={(e) => setAuthorName(e.target.value)}
                     placeholder="Pseudo (optionnel — Invité)"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-[#080716]/60 dark:text-white"
                   />
                   <div className="flex gap-2 sm:col-span-2">
                     <input
@@ -543,7 +543,7 @@ export default function CreationDetailClient({
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="Partage ton retour humain avec le créateur..."
-                      className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
+                      className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-[#080716]/60 dark:text-white"
                     />
                     <button
                       type="submit"
