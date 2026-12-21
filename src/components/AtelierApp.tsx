@@ -536,16 +536,27 @@ export default function AtelierApp() {
       delete payload.featured;
     }
     if (supabase) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("projects")
         .update(payload)
-        .eq("id", projectId);
+        .eq("id", projectId)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (data) Object.assign(payload, data as Partial<Project>);
+    }
+    if (!user?.isAdmin) {
+      payload.status = "pending" as Project["status"];
+      payload.featured = false;
     }
     setProjects((prev) =>
       prev.map((p) => (p.id === projectId ? { ...p, ...payload } : p))
     );
-    showToast("Création mise à jour.");
+    showToast(
+      user?.isAdmin
+        ? "Création mise à jour."
+        : "Modification enregistrée ! Ta création repasse en attente de validation avant de réapparaître dans la galerie."
+    );
   };
 
   const handleDeleteProject = async (projectId: string) => {

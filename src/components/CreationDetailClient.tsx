@@ -117,12 +117,15 @@ export default function CreationDetailClient({
     const payload: Partial<Project> = { ...updates };
     if (!isAdmin) { delete payload.status; delete payload.featured; }
     if (supabase) {
-      const { error } = await supabase.from("projects").update(payload).eq("id", projectId);
+      const { data, error } = await supabase.from("projects").update(payload).eq("id", projectId).select("*").maybeSingle();
       if (error) throw new Error(error.message);
+      if (data) Object.assign(payload, data as Partial<Project>);
     }
+    if (!isAdmin) { payload.status = "pending" as Project["status"]; payload.featured = false; }
     setProject((prev) => ({ ...prev, ...payload }));
-    setSaveNotice("Fiche mise à jour.");
-    window.setTimeout(() => setSaveNotice(null), 3500);
+    const msg = isAdmin ? "Fiche mise à jour." : "Modification enregistrée ! Ta création repasse en attente de validation avant de réapparaître dans la galerie.";
+    setSaveNotice(msg);
+    window.setTimeout(() => setSaveNotice((c) => (c === msg ? null : c)), isAdmin ? 3500 : 8000);
   };
 
   const handleDelete = async () => {

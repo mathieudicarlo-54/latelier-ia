@@ -309,8 +309,9 @@ create or replace function public.prevent_creator_admin_fields()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then
-    new.status := old.status;
-    new.featured := old.featured;
+    -- Toute modification par un createur repasse en validation (charte tout public)
+    new.status := 'pending';
+    new.featured := false;
     new.creator_id := old.creator_id;
   end if;
   return new;
