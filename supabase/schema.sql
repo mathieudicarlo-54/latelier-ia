@@ -377,22 +377,70 @@ create policy "projects_delete_owner_or_admin"
   using (auth.uid() = creator_id or public.is_admin());
 
 create or replace function public.prevent_creator_admin_fields()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public as $
 begin
-  if not public.is_admin() then
-    -- Toute modification par un createur repasse en validation (charte tout public)
-    new.status := 'pending';
-    new.featured := false;
-    new.creator_id := old.creator_id;
+  -- Mises a jour systeme (votes via service_role / security definer, SQL Editor) ou admin : on ne touche a rien
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role'
+     or public.is_admin() then
+    return new;
   end if;
+
+  -- Aucun champ de contenu modifie (ex. seuls les compteurs de votes ont change) : on ne touche a rien
+  if new.title is not distinct from old.title
+     and new.slug is not distinct from old.slug
+     and new.pitch is not distinct from old.pitch
+     and new.description is not distinct from old.description
+     and new.category is not distinct from old.category
+     and new.ai_tools is not distinct from old.ai_tools
+     and new.cover_url is not distinct from old.cover_url
+     and new.cover_variant is not distinct from old.cover_variant
+     and new.audio_url is not distinct from old.audio_url
+     and new.video_url is not distinct from old.video_url
+     and new.project_url is not distinct from old.project_url
+     and new.identity is not distinct from old.identity
+     and new.creator_name is not distinct from old.creator_name
+     and new.creator_slug is not distinct from old.creator_slug then
+    new.status := old.status;
+    new.featured := old.featured;
+    new.creator_id := old.creator_id;
+    return new;
+  end if;
+
+  -- Un createur (non admin) a modifie le contenu : retour en validation
+  new.status := 'pending';
+  new.featured := false;
+  new.creator_id := old.creator_id;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists trg_prevent_creator_admin_fields on public.projects;
 create trigger trg_prevent_creator_admin_fields
   before update on public.projects
   for each row execute function public.prevent_creator_admin_fields();
+
+-- Charte tout public : blocage automatique des commentaires
+create or replace function public.enforce_comment_charter()
+returns trigger language plpgsql set search_path = public as $
+declare
+  txt text;
+begin
+  txt := lower(coalesce(new.author_name, '') || ' ' || coalesce(new.content, ''));
+  txt := translate(txt, 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœ', 'aaaaaaceeeeiiiinooooouuuuyyo');
+  txt := regexp_replace(txt, '[^a-z0-9]+', ' ', 'g');
+  txt := regexp_replace(txt, '([a-z])\1{2,}', '\1', 'g');
+  if txt ~* '\y(connard(e|s|es)?|conn?asses?|encule(e|s|es)?|enculer|putains?|putes?|salopes?|salauds?|merdes?|bordel|fils de pute|fdp|niqu(e|er|ez|es)|ntm|batard(e|s|es)?|pds?|pedes?|tapettes?|gouines?|trisos?|trisomiques?|debiles?|cretin(e|s|es)?|ta gueule|tg|branleur(s|se)?|branler|branlette|couilles?|bites?|chattes?|nichons?|abruti(e|s|es)?|enfoire(e|s|es)?|fuck(ing|er|ers|ed|s)?|motherfuckers?|shit(ty|s)?|bitch(es)?|assholes?|cunts?|dick(s|head)?|pussy|whores?|sluts?|porno(s|graphique|graphie)?|porn|sexes?|sexuel(le|s|les)?|xxx|hentai|nudes?|onlyfans|fellations?|sodomie|sodomiser|viol(s|er|e|ee)?|violeurs?|pedophiles?|pedophilie|inceste|nazis?|hitler|bougnoules?|negros?|negres?|youpins?|sale (arabe|noir|juif|blanc)(e|s|es)?|va (te )?mourir|suicide toi|tue toi|je vais te tuer|terroristes?|attentats?)\y' then
+    raise exception 'Commentaire bloqué : merci de respecter la charte tout public (aucune grossièreté, contenu sexuel, haineux ou violent).';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists trg_enforce_comment_charter on public.comments;
+create trigger trg_enforce_comment_charter
+  before insert or update on public.comments
+  for each row execute function public.enforce_comment_charter();
 
 -- Project votes : aucune politique publique (acces exclusif via service_role / /api/vote)
 

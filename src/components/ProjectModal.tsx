@@ -1,4 +1,5 @@
 "use client";
+import { checkContentCharter, friendlyCommentError } from "@/lib/moderation";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -80,6 +81,7 @@ export default function ProjectModal({
   const [honeypot, setHoneypot] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -118,18 +120,29 @@ export default function ProjectModal({
 
     const trimmed = content.trim();
     if (trimmed.length < 2) {
+      setFeedbackIsError(true);
       setFeedback("Écris au moins quelques mots pour aider le créateur.");
       return;
     }
 
+    const charterCheck = checkContentCharter(authorName + "\n" + trimmed);
+    if (!charterCheck.ok) {
+      setFeedbackIsError(true);
+      setFeedback(charterCheck.reason ?? null);
+      return;
+    }
+
     setSubmitting(true);
+    setFeedbackIsError(false);
     setFeedback(null);
     try {
       await onAddComment(project.id, authorName.trim() || "Invité", trimmed);
       setContent("");
+      setFeedbackIsError(false);
       setFeedback("Ton avis a bien été publié !");
-    } catch {
-      setFeedback("Impossible d'envoyer le commentaire pour le moment.");
+    } catch (err) {
+      setFeedbackIsError(true);
+      setFeedback(friendlyCommentError(err instanceof Error ? err.message : null));
     } finally {
       setSubmitting(false);
     }
@@ -370,8 +383,11 @@ export default function ProjectModal({
                   </div>
                 </div>
 
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Charte tout public : les commentaires grossiers, sexuels, haineux ou violents sont bloqués automatiquement.
+                </p>
                 {feedback && (
-                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  <p className={feedbackIsError ? "text-xs font-medium text-red-600 dark:text-red-400" : "text-xs font-medium text-emerald-600 dark:text-emerald-400"}>
                     {feedback}
                   </p>
                 )}
