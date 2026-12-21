@@ -1652,6 +1652,30 @@ export default function AtelierApp() {
               </Link>
             ))}
           </nav>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-slate-200/60 pt-5 text-[11px] dark:border-white/10 sm:justify-between">
+            <span>© {new Date().getFullYear()} STRALYKO — L&apos;Atelier IA</span>
+            <nav aria-label="Informations légales" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+              <Link
+                href="/mentions-legales"
+                className="transition hover:text-violet-600 dark:hover:text-violet-300"
+              >
+                Mentions légales
+              </Link>
+              <Link
+                href="/cgu"
+                className="transition hover:text-violet-600 dark:hover:text-violet-300"
+              >
+                CGU &amp; Charte
+              </Link>
+              <Link
+                href="/confidentialite"
+                className="transition hover:text-violet-600 dark:hover:text-violet-300"
+              >
+                Confidentialité &amp; Cookies
+              </Link>
+            </nav>
+          </div>
         </div>
       </footer>
 

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { checkRateLimit } from "@/lib/rateLimit";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import type { VoteType } from "@/lib/types";
 
@@ -61,6 +62,24 @@ function extractClientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, {
+    route: "api:vote",
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Trop de votes envoyés en peu de temps. Merci de patienter quelques secondes avant de réessayer.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rl.retryAfterSec) },
+      }
+    );
+  }
+
   const voteSecret = getVoteSecret();
   if (!voteSecret) {
     return NextResponse.json(

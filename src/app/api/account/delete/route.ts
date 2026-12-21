@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,24 @@ async function listUserPrefixRecursive(
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, {
+    route: "api:account-delete",
+    limit: 5,
+    windowMs: 10 * 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Trop de tentatives de suppression de compte. Merci de réessayer dans quelques minutes.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rl.retryAfterSec) },
+      }
+    );
+  }
+
   const authHeader = req.headers.get("authorization") || "";
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   const token = match?.[1]?.trim();
