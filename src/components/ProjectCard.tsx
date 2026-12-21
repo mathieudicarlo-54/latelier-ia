@@ -146,6 +146,8 @@ export default function ProjectCard({
               e.stopPropagation();
               onCastVote(project.id, "want_more");
             }}
+            aria-pressed={hasWantMore}
+            title={hasWantMore ? "Cliquer pour retirer ton vote" : undefined}
             style={
               hasWantMore
                 ? {
@@ -155,9 +157,9 @@ export default function ProjectCard({
                   }
                 : undefined
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold transition-all duration-200 active:scale-95 ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold cursor-pointer transition-all duration-200 active:scale-95 ${
               hasWantMore
-                ? ""
+                ? "hover:opacity-80"
                 : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
             }`}
           >

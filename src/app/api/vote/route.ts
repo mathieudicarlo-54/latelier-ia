@@ -19,18 +19,6 @@ const VOTE_SECRET =
 
 // Registre en mémoire pour le mode démo locale (sans Supabase)
 const demoVotesRegistry = new Set<string>();
-const demoCountsMap = new Map<
-  string,
-  Record<
-    | "votes_originality"
-    | "votes_execution"
-    | "votes_favorite"
-    | "votes_potential"
-    | "votes_technical"
-    | "want_more_count",
-    number
-  >
->();
 
 function signToken(token: string): string {
   return crypto
@@ -169,7 +157,7 @@ export async function POST(req: NextRequest) {
       auth: { persistSession: false },
     });
 
-    const { data, error } = await serverClient.rpc("cast_project_vote", {
+    const { data, error } = await serverClient.rpc("toggle_project_vote", {
       p_project_id: projectId,
       p_voter_id: voterId,
       p_vote_type: voteType,
@@ -185,69 +173,33 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = (data || {}) as {
-      alreadyVoted?: boolean;
+      voted?: boolean;
       counts?: Record<string, number>;
     };
 
-    if (payload.alreadyVoted) {
-      return attachCookie(
-        NextResponse.json(
-          {
-            alreadyVoted: true,
-            counts: payload.counts || null,
-            message: "Tu as déjà voté sur ce critère pour cette création.",
-          },
-          { status: 409 }
-        )
-      );
-    }
-
     return attachCookie(
       NextResponse.json(
-        {
-          alreadyVoted: false,
-          counts: payload.counts || null,
-        },
+        { ok: true, voted: payload.voted === true, counts: payload.counts || null },
         { status: 200 }
       )
     );
   }
 
-  // 3. Mode démo locale (sans Supabase) : blocage double vote côté serveur
-  const demoKey = `${voterId}:${projectId}:${voteType}`;
-  const existingCounts = demoCountsMap.get(projectId) || {
-    votes_originality: 0,
-    votes_execution: 0,
-    votes_favorite: 0,
-    votes_potential: 0,
-    votes_technical: 0,
-    want_more_count: 0,
-  };
-
+  // 3. Mode démo locale (sans Supabase) : bascule cocher / décocher
+  const demoKey = voterId + ":" + projectId + ":" + voteType;
+  let voted: boolean;
   if (demoVotesRegistry.has(demoKey)) {
-    return attachCookie(
-      NextResponse.json(
-        {
-          alreadyVoted: true,
-          counts: existingCounts,
-          message: "Tu as déjà voté sur ce critère pour cette création.",
-        },
-        { status: 409 }
-      )
-    );
+    demoVotesRegistry.delete(demoKey);
+    voted = false;
+  } else {
+    demoVotesRegistry.add(demoKey);
+    voted = true;
   }
 
-  demoVotesRegistry.add(demoKey);
-  const field = fieldForVoteType(voteType);
-  existingCounts[field] = (existingCounts[field] || 0) + 1;
-  demoCountsMap.set(projectId, existingCounts);
-
+  // Pas de compteur serveur en démo : le client applique un delta de secours.
   return attachCookie(
     NextResponse.json(
-      {
-        alreadyVoted: false,
-        counts: existingCounts,
-      },
+      { ok: true, voted, counts: null, demoDelta: voted ? 1 : -1 },
       { status: 200 }
     )
   );

@@ -75,7 +75,30 @@ export function voteTypeToField(
 export const VOTE_ERROR_MESSAGE =
   "Impossible d'enregistrer votre vote pour le moment. Réessayez dans un instant.";
 
-// Seuls HTTP 200 (accepté) et HTTP 409 (déjà voté) marquent le vote côté navigateur.
 export function isVoteConfirmed(status: number): boolean {
-  return status === 200 || status === 409;
+  return status === 200;
+}
+
+export interface VoteToggleResult {
+  ok?: boolean;
+  voted?: boolean;
+  counts?: Partial<Project> | null;
+  demoDelta?: number;
+}
+
+// Applique la réponse serveur (compteurs exacts) ou un delta de secours (mode démo).
+export function applyVoteResult<T extends Project>(
+  project: T,
+  voteType: VoteType,
+  result: VoteToggleResult
+): T {
+  if (result.counts) return { ...project, ...result.counts };
+  const field = voteTypeToField(voteType);
+  const delta = result.voted ? 1 : -1;
+  return { ...project, [field]: Math.max(0, (project[field] || 0) + delta) };
+}
+
+export function toggleKey(keys: string[], key: string, voted: boolean): string[] {
+  const without = keys.filter((k) => k !== key);
+  return voted ? [...without, key] : without;
 }

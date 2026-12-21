@@ -56,14 +56,16 @@ export default function VotePanel({
         <button
           type="button"
           onClick={() => onCastVote(project.id, "want_more")}
+          aria-pressed={hasWantMore}
+          title={hasWantMore ? "Cliquer pour retirer ton vote" : undefined}
           style={
             hasWantMore
               ? { backgroundColor: cat.color, borderColor: cat.color }
               : undefined
           }
-          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-bold transition-all active:scale-95 ${
+          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-bold cursor-pointer transition-all active:scale-95 ${
             hasWantMore
-              ? "text-white shadow-lg"
+              ? "text-white shadow-lg hover:opacity-90"
               : "border-violet-500/40 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md hover:brightness-110"
           }`}
         >
@@ -99,6 +101,8 @@ export default function VotePanel({
                 key={criterion.id}
                 type="button"
                 onClick={() => onCastVote(project.id, criterion.id)}
+                aria-pressed={active}
+                title={active ? "Cliquer pour retirer ton vote" : undefined}
                 style={
                   active
                     ? {
@@ -108,9 +112,9 @@ export default function VotePanel({
                       }
                     : undefined
                 }
-                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all active:scale-[0.98] ${
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold cursor-pointer transition-all active:scale-[0.98] ${
                   active
-                    ? ""
+                    ? "hover:opacity-80"
                     : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-200 dark:hover:bg-white/10"
                 }`}
               >

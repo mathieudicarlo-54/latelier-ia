@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Compass,
   Info,
@@ -31,7 +31,10 @@ import {
 } from "@/lib/types";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { SEED_COMMENTS, SEED_PROJECTS, SEED_REPORTS } from "@/lib/seedData";
-import { isVoteConfirmed, loadVotedKeys, makeVoteKey, saveVotedKeys, VOTE_ERROR_MESSAGE } from "@/lib/votes";
+import { isVoteConfirmed,
+  applyVoteResult,
+  toggleKey,
+  type VoteToggleResult, loadVotedKeys, makeVoteKey, saveVotedKeys, VOTE_ERROR_MESSAGE } from "@/lib/votes";
 import AuroraCanvas from "./AuroraCanvas";
 import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
@@ -278,9 +281,12 @@ export default function AtelierApp() {
   );
 
   // Vote protégé côté serveur via POST /api/vote (cookie HttpOnly + hash IP/UA ou Bearer token)
+  const voteInFlight = useRef<Set<string>>(new Set());
+
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
-
+    if (voteInFlight.current.has(key)) return;
+    voteInFlight.current.add(key);
     try {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
@@ -289,7 +295,7 @@ export default function AtelierApp() {
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (data.session?.access_token) {
-          headers.Authorization = `Bearer ${data.session.access_token}`;
+          headers.Authorization = "Bearer " + data.session.access_token;
         }
       }
 
@@ -299,40 +305,24 @@ export default function AtelierApp() {
         body: JSON.stringify({ projectId, voteType }),
       });
 
-
       if (!isVoteConfirmed(res.status)) {
         showToast(VOTE_ERROR_MESSAGE);
         return;
       }
-      const payload = (await res.json()) as {
-        alreadyVoted?: boolean;
-        counts?: Partial<Project> | null;
-        message?: string;
-      };
+      const payload = (await res.json()) as VoteToggleResult;
+      const voted = payload.voted === true;
 
-      if (payload.counts) {
-        setProjects((prev) =>
-          prev.map((p) =>
-            p.id === projectId ? { ...p, ...payload.counts } : p
-          )
-        );
-      }
-
-      if (!votedKeys.includes(key)) {
-        const nextKeys = [...votedKeys, key];
-        setVotedKeys(nextKeys);
-        saveVotedKeys(nextKeys);
-      }
-
-      if (res.status === 409 || payload.alreadyVoted) {
-        showToast(
-          payload.message || "Tu as déjà voté sur ce critère pour cette création."
-        );
-      } else {
-        showToast("Vote enregistré, merci pour ton retour !");
-      }
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? applyVoteResult(p, voteType, payload) : p)));
+      setVotedKeys((prev) => {
+        const next = toggleKey(prev, key, voted);
+        saveVotedKeys(next);
+        return next;
+      });
+      showToast(payload.voted ? "Vote enregistré, merci pour ton retour !" : "Vote retiré.");
     } catch {
       showToast(VOTE_ERROR_MESSAGE);
+    } finally {
+      voteInFlight.current.delete(key);
     }
   };
 

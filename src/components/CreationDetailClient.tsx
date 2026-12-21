@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -23,6 +23,9 @@ import {
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   isVoteConfirmed,
+  applyVoteResult,
+  toggleKey,
+  type VoteToggleResult,
   loadVotedKeys,
   makeVoteKey,
   saveVotedKeys,
@@ -146,11 +149,14 @@ export default function CreationDetailClient({
     }
   };
 
+  const voteInFlight = useRef<Set<string>>(new Set());
+
   const handleCastVote = async (projectId: string, voteType: VoteType) => {
     const key = makeVoteKey(projectId, voteType);
+    if (voteInFlight.current.has(key)) return;
+    voteInFlight.current.add(key);
     setVoteNotice(null);
     setVoteError(null);
-
     try {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
@@ -159,7 +165,7 @@ export default function CreationDetailClient({
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (data.session?.access_token) {
-          headers.Authorization = `Bearer ${data.session.access_token}`;
+          headers.Authorization = "Bearer " + data.session.access_token;
         }
       }
 
@@ -169,34 +175,23 @@ export default function CreationDetailClient({
         body: JSON.stringify({ projectId, voteType }),
       });
 
-
       if (!isVoteConfirmed(res.status)) {
         setVoteError(VOTE_ERROR_MESSAGE);
         return;
       }
-      const payload = (await res.json()) as {
-        alreadyVoted?: boolean;
-        counts?: Partial<Project> | null;
-        message?: string;
-      };
+      const payload = (await res.json()) as VoteToggleResult;
+      const voted = payload.voted === true;
 
-      if (payload.counts) {
-        setProject((prev) => ({ ...prev, ...payload.counts }));
-      }
-
-      if (!votedKeys.includes(key)) {
-        const nextKeys = [...votedKeys, key];
-        setVotedKeys(nextKeys);
-        saveVotedKeys(nextKeys);
-      }
-
-      if (res.status === 409 || payload.alreadyVoted) {
-        setVoteNotice(
-          payload.message || "Tu as déjà voté sur ce critère pour cette création."
-        );
-      }
+      setProject((prev) => applyVoteResult(prev, voteType, payload));
+      setVotedKeys((prev) => {
+        const next = toggleKey(prev, key, voted);
+        saveVotedKeys(next);
+        return next;
+      });
     } catch {
       setVoteError(VOTE_ERROR_MESSAGE);
+    } finally {
+      voteInFlight.current.delete(key);
     }
   };
 
