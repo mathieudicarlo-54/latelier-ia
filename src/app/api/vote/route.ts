@@ -62,7 +62,7 @@ function extractClientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
-  const rl = checkRateLimit(req, {
+  const rl = await checkRateLimit(req, {
     route: "api:vote",
     limit: 30,
     windowMs: 60_000,

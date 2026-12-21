@@ -31,6 +31,7 @@ import {
   type CommentItem,
   type Project,
   type ProjectStatus,
+  type PrivacyRequestItem,
   type ReportItem,
   type SortMode,
   type VoteType,
@@ -101,6 +102,8 @@ export default function AtelierApp() {
   const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [showDeletedBanner, setShowDeletedBanner] = useState(false);
+  const [deletedBannerNote, setDeletedBannerNote] = useState<string | null>(null);
+  const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestItem[]>([]);
 
   // Retour depuis le lien de confirmation e-mail
   useEffect(() => {
@@ -399,10 +402,17 @@ export default function AtelierApp() {
         setComments((commData as CommentItem[]) || []);
         setReports((repData as ReportItem[]) || []);
         setAdminProfiles((profData as AdminProfile[]) || []);
+        const { data: privData } = await supabase
+          .from("privacy_requests")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100);
+        setPrivacyRequests((privData as PrivacyRequestItem[]) || []);
       } else {
         setAdminProjects([]);
         setReports([]);
         setAdminProfiles([]);
+        setPrivacyRequests([]);
       }
     };
 
@@ -579,6 +589,11 @@ export default function AtelierApp() {
     [reports]
   );
 
+  const openPrivacyCount = useMemo(
+    () => privacyRequests.filter((r) => r.status === "open").length,
+    [privacyRequests]
+  );
+
   const allKnownProjects = useMemo(
     () => [...galleryProjects, ...weeklyProjects, ...adminProjects, ...projects],
     [galleryProjects, weeklyProjects, adminProjects, projects]
@@ -739,6 +754,19 @@ export default function AtelierApp() {
       created_at: new Date().toISOString(),
     };
     setReports((prev) => [localReport, ...prev]);
+  };
+
+  const handleResolvePrivacyRequest = async (requestId: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase
+        .from("privacy_requests")
+        .update({ status: "resolved" })
+        .eq("id", requestId);
+    }
+    setPrivacyRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, status: "resolved" } : r))
+    );
   };
 
   const handleResolveReport = async (reportId: string) => {
@@ -988,6 +1016,7 @@ export default function AtelierApp() {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) return "Session expirée. Reconnecte-toi puis réessaie.";
+    let pendingManualCleanup = false;
     try {
       const res = await fetch("/api/account/delete", {
         method: "POST",
@@ -997,6 +1026,7 @@ export default function AtelierApp() {
       if (!res.ok || !body?.ok) {
         return body?.error || "La suppression a échoué. Réessaie dans un instant.";
       }
+      pendingManualCleanup = Boolean(body?.storageCleanup?.pendingManualCleanup);
     } catch {
       return "Connexion impossible. Vérifie ta connexion internet et réessaie.";
     }
@@ -1010,8 +1040,13 @@ export default function AtelierApp() {
     setAccountModalOpen(false);
     setMobileMenuOpen(false);
     setActiveTab("explore");
+    setDeletedBannerNote(
+      pendingManualCleanup
+        ? "Ton compte et tes créations sont supprimés. Un ou plusieurs fichiers médias n'ont pas pu être purgés immédiatement : tu peux demander leur nettoyage manuel sous 72 h sur la page Confidentialité."
+        : null
+    );
     setShowDeletedBanner(true);
-    window.setTimeout(() => setShowDeletedBanner(false), 8000);
+    window.setTimeout(() => setShowDeletedBanner(false), pendingManualCleanup ? 14000 : 8000);
     return null;
   };
 
@@ -1020,7 +1055,7 @@ export default function AtelierApp() {
     setMobileMenuOpen(false);
   };
 
-  const adminBadgeCount = pendingCount + openReportsCount;
+  const adminBadgeCount = pendingCount + openReportsCount + openPrivacyCount;
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#070914] dark:text-slate-100">
@@ -1613,6 +1648,8 @@ export default function AtelierApp() {
             profiles={adminProfiles}
             onDeleteComment={handleDeleteComment}
             onToggleBanUser={handleToggleBanUser}
+            privacyRequests={privacyRequests}
+            onResolvePrivacyRequest={handleResolvePrivacyRequest}
           />
         )}
       </main>

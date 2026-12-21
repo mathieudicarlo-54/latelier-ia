@@ -648,5 +648,114 @@ $$;
 revoke all on function public.list_owned_media_paths(uuid) from public, anon, authenticated;
 grant execute on function public.list_owned_media_paths(uuid) to service_role;
 
+-- 9bis. Anti-abus distribue (rate limiting atomique, service_role uniquement)
+create table if not exists public.api_rate_limits (
+  key text primary key,
+  count integer not null default 1,
+  reset_at timestamptz not null
+);
+
+create index if not exists idx_api_rate_limits_reset_at
+  on public.api_rate_limits (reset_at);
+
+alter table public.api_rate_limits enable row level security;
+revoke all on table public.api_rate_limits from public, anon, authenticated;
+
+create or replace function public.check_rate_limit(
+  p_key text,
+  p_limit integer,
+  p_window_seconds integer
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_now timestamptz := now();
+  v_window interval := make_interval(secs => greatest(1, p_window_seconds));
+  v_count integer;
+  v_reset_at timestamptz;
+  v_retry integer;
+begin
+  -- Nettoyage opportuniste des fenetres expirees
+  delete from public.api_rate_limits
+  where reset_at < v_now - interval '1 hour';
+
+  insert into public.api_rate_limits (key, count, reset_at)
+  values (p_key, 1, v_now + v_window)
+  on conflict (key) do update
+  set
+    count = case
+      when public.api_rate_limits.reset_at <= v_now then 1
+      else public.api_rate_limits.count + 1
+    end,
+    reset_at = case
+      when public.api_rate_limits.reset_at <= v_now then v_now + v_window
+      else public.api_rate_limits.reset_at
+    end
+  returning count, reset_at into v_count, v_reset_at;
+
+  if v_count > p_limit then
+    v_retry := greatest(1, ceil(extract(epoch from (v_reset_at - v_now)))::integer);
+    return jsonb_build_object(
+      'allowed', false,
+      'remaining', 0,
+      'retryAfterSec', v_retry
+    );
+  end if;
+
+  return jsonb_build_object(
+    'allowed', true,
+    'remaining', greatest(0, p_limit - v_count),
+    'retryAfterSec', 0
+  );
+end;
+$$;
+
+revoke all on function public.check_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.check_rate_limit(text, integer, integer) to service_role;
+
+-- 9ter. Demandes RGPD (canal de contact sans exposer d'e-mail personnel)
+create table if not exists public.privacy_requests (
+  id uuid primary key default gen_random_uuid(),
+  request_type text not null check (request_type in (
+    'acces', 'rectification', 'effacement', 'opposition', 'portabilite', 'autre'
+  )),
+  reply_email text not null check (char_length(trim(reply_email)) between 5 and 160),
+  message text not null check (char_length(trim(message)) between 10 and 2000),
+  status text not null default 'open' check (status in ('open', 'resolved')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_privacy_requests_status_created
+  on public.privacy_requests (status, created_at desc);
+
+alter table public.privacy_requests enable row level security;
+
+drop policy if exists "privacy_requests_insert_public" on public.privacy_requests;
+create policy "privacy_requests_insert_public"
+  on public.privacy_requests for insert to anon, authenticated
+  with check (status = 'open');
+
+drop policy if exists "privacy_requests_select_admin_only" on public.privacy_requests;
+create policy "privacy_requests_select_admin_only"
+  on public.privacy_requests for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "privacy_requests_update_admin_only" on public.privacy_requests;
+create policy "privacy_requests_update_admin_only"
+  on public.privacy_requests for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "privacy_requests_delete_admin_only" on public.privacy_requests;
+create policy "privacy_requests_delete_admin_only"
+  on public.privacy_requests for delete to authenticated
+  using (public.is_admin());
+
+grant insert on public.privacy_requests to anon, authenticated;
+grant select, update, delete on public.privacy_requests to authenticated;
+
 -- 10. Donnees de demonstration volontairement omises : relancer ce script ne reintroduit jamais de creations en production.
 

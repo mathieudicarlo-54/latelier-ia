@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Lock } from "lucide-react";
+import PrivacyRequestForm from "@/components/PrivacyRequestForm";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -149,11 +150,15 @@ export default function ConfidentialitePage() {
               concernant tes données personnelles.
             </p>
             <p className="mt-2">
-              <strong>Suppression autonome immédiate :</strong> depuis l&apos;espace{" "}
-              <strong>« Mon compte »</strong> en haut du site, tu peux supprimer
-              définitivement en 2 clics ton compte, ton profil, l&apos;ensemble de
-              tes créations et tous les médias (images/vidéos) qui t&apos;appartiennent
-              dans le stockage, sans attendre d&apos;intervention manuelle.
+              <strong>Suppression autonome en 2 clics :</strong> depuis l&apos;espace{" "}
+              <strong>« Mon compte »</strong> en haut du site, ton compte, ton
+              profil et l&apos;ensemble de tes créations en base de données sont
+              supprimés immédiatement. Le nettoyage des médias (images/vidéos) qui
+              t&apos;appartiennent dans le stockage est déclenché automatiquement
+              avec une nouvelle tentative en cas d&apos;erreur passagère ; si un
+              fichier ne pouvait pas être purgé sur le champ, tu en es informé
+              explicitement et peux demander sa purge manuelle sous 72 h via le
+              formulaire RGPD ci-dessous.
             </p>
             <p className="mt-2">
               Si tu estimes que tes droits ne sont pas respectés, tu peux également
@@ -207,9 +212,10 @@ export default function ConfidentialitePage() {
               </li>
               <li>
                 <strong>Cookie technique anti-double vote (<code>latelier_voter</code>) :</strong>{" "}
-                cookie signé <code>HttpOnly</code> posé uniquement lors d&apos;un vote
-                sur <code>/api/vote</code> afin d&apos;empêcher les votes multiples et
-                de permettre de cocher/décocher ton choix ;
+                cookie signé <code>HttpOnly</code> (durée de vie :{" "}
+                <strong>365 jours</strong>) posé uniquement lors d&apos;un vote sur{" "}
+                <code>/api/vote</code> afin d&apos;empêcher les votes multiples et de
+                permettre de cocher/décocher ton choix ;
               </li>
               <li>
                 <strong>Mesure d&apos;audience respectueuse :</strong> Vercel
@@ -217,6 +223,22 @@ export default function ConfidentialitePage() {
                 publicitaires.
               </li>
             </ul>
+          </section>
+
+          <section
+            id="contact-rgpd"
+            className="rounded-2xl border border-violet-500/25 bg-slate-900/80 p-6"
+          >
+            <h2 className="font-display text-lg font-bold text-white">
+              6. Exercer tes droits / Contacter STRALYKO (canal RGPD)
+            </h2>
+            <p className="mt-2">
+              Pour toute demande relative à tes données personnelles (accès,
+              rectification, effacement, opposition, portabilité ou purge manuelle
+              de média sous 72 h), utilise directement le formulaire sécurisé
+              ci-dessous.
+            </p>
+            <PrivacyRequestForm />
           </section>
         </div>
 

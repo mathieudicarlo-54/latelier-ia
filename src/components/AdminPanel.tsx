@@ -10,6 +10,7 @@ import {
   type ReportItem,
   type CommentItem,
   type AdminProfile,
+  type PrivacyRequestItem,
 } from "@/lib/types";
 import ProjectCover from "./ProjectCover";
 import EditProjectModal from "./EditProjectModal";
@@ -28,6 +29,8 @@ interface AdminPanelProps {
   profiles: AdminProfile[];
   onDeleteComment: (commentId: string) => Promise<void>;
   onToggleBanUser: (userId: string, nextBanned: boolean) => Promise<void>;
+  privacyRequests?: PrivacyRequestItem[];
+  onResolvePrivacyRequest?: (requestId: string) => Promise<void>;
 }
 
 function formatDate(iso: string) {
@@ -49,6 +52,8 @@ export default function AdminPanel({
   profiles,
   onDeleteComment,
   onToggleBanUser,
+  privacyRequests = [],
+  onResolvePrivacyRequest,
 }: AdminPanelProps) {
   const [commentQuery, setCommentQuery] = useState("");
   const [commentLimit, setCommentLimit] = useState(30);
@@ -517,6 +522,53 @@ export default function AdminPanel({
           </div>
         )}
       </section>
+
+      {privacyRequests.length > 0 && (
+        <section className="rounded-3xl border border-emerald-500/25 bg-white/85 p-5 dark:border-emerald-400/25 dark:bg-slate-900/75 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              Demandes RGPD ({privacyRequests.filter((r) => r.status === "open").length} en attente)
+            </h3>
+          </div>
+          <ul className="space-y-3">
+            {privacyRequests.map((req) => (
+              <li
+                key={req.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03] sm:flex-row sm:items-start"
+              >
+                <div className="min-w-0 space-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+                      {req.request_type}
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {req.reply_email}
+                    </span>
+                    <span className="text-slate-400">{formatDate(req.created_at)}</span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">
+                    {req.message}
+                  </p>
+                </div>
+                {req.status === "open" && onResolvePrivacyRequest ? (
+                  <button
+                    type="button"
+                    onClick={() => void onResolvePrivacyRequest(req.id)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Marquer traitée
+                  </button>
+                ) : (
+                  <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                    Traitée
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {editingProject && (
         <EditProjectModal

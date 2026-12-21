@@ -202,6 +202,15 @@ export interface AdminProfile {
   created_at: string;
 }
 
+export interface PrivacyRequestItem {
+  id: string;
+  request_type: "acces" | "rectification" | "effacement" | "opposition" | "portabilite" | "autre";
+  reply_email: string;
+  message: string;
+  status: "open" | "resolved";
+  created_at: string;
+}
+
 export interface ReportItem {
   id: string;
   project_id: string;

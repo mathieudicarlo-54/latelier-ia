@@ -110,7 +110,7 @@ async function listUserPrefixRecursive(
 }
 
 export async function POST(req: NextRequest) {
-  const rl = checkRateLimit(req, {
+  const rl = await checkRateLimit(req, {
     route: "api:account-delete",
     limit: 5,
     windowMs: 10 * 60_000,
@@ -199,27 +199,56 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const allPaths = Array.from(toRemove);
-    for (let i = 0; i < allPaths.length; i += 100) {
-      const chunk = allPaths.slice(i, i + 100);
-      if (chunk.length === 0) continue;
-      const { data: removed, error: removeErr } = await bucket.remove(chunk);
-      if (removeErr) {
-        failedCount += chunk.length;
-        console.error(
-          `[account/delete] Echec suppression lot Storage (${chunk.length} fichiers) pour ${user.id}:`,
-          removeErr.message
-        );
-      } else {
-        const actualRemoved = Array.isArray(removed) ? removed.length : chunk.length;
-        removedCount += actualRemoved;
-        if (actualRemoved < chunk.length) {
-          failedCount += chunk.length - actualRemoved;
+    const removeBatch = async (paths: string[]): Promise<{ removed: number; failedPaths: string[] }> => {
+      let removed = 0;
+      const failedPaths: string[] = [];
+      for (let i = 0; i < paths.length; i += 100) {
+        const chunk = paths.slice(i, i + 100);
+        if (chunk.length === 0) continue;
+        const { data: removedRows, error: removeErr } = await bucket.remove(chunk);
+        if (removeErr) {
+          failedPaths.push(...chunk);
           console.error(
-            `[account/delete] Suppression Storage partielle pour ${user.id}: ${actualRemoved}/${chunk.length}`
+            `[account/delete] Echec suppression lot Storage (${chunk.length} fichiers) pour ${user.id}:`,
+            removeErr.message
           );
+        } else if (Array.isArray(removedRows)) {
+          const removedSet = new Set(
+            removedRows
+              .map((r) => (typeof (r as { name?: unknown })?.name === "string" ? (r as { name: string }).name : ""))
+              .filter(Boolean)
+          );
+          removed += removedRows.length;
+          if (removedRows.length < chunk.length) {
+            for (const p of chunk) {
+              if (!removedSet.has(p)) failedPaths.push(p);
+            }
+          }
+        } else {
+          removed += chunk.length;
         }
       }
+      return { removed, failedPaths };
+    };
+
+    const allPaths = Array.from(toRemove);
+    const firstPass = await removeBatch(allPaths);
+    removedCount += firstPass.removed;
+
+    let remainingFailed = firstPass.failedPaths;
+    if (remainingFailed.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const retryPass = await removeBatch(remainingFailed);
+      removedCount += retryPass.removed;
+      remainingFailed = retryPass.failedPaths;
+    }
+
+    if (remainingFailed.length > 0) {
+      failedCount += remainingFailed.length;
+      console.error(
+        `[account/delete] Nettoyage Storage incomplet après nouvelle tentative pour ${user.id} (${remainingFailed.length} fichier(s)):`,
+        remainingFailed
+      );
     }
   } catch (err) {
     failedCount += 1;
@@ -252,6 +281,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    storageCleanup: { removedCount, failedCount },
+    storageCleanup: { removedCount, failedCount, pendingManualCleanup: failedCount > 0 },
   });
 }

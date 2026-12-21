@@ -96,7 +96,7 @@ export default function MentionsLegalesPage() {
               <strong>STRALYKO</strong>.
             </p>
             <p className="mt-2">
-              Conformément à l&apos;article 6 III-2 de la loi n° 2004-575 du 21 juin
+              Conformément à l&apos;article 1-1 II de la loi n° 2004-575 du 21 juin
               2004 pour la confiance dans l&apos;économie numérique (LCEN),
               s&apos;agissant d&apos;un site édité à titre non professionnel, les
               éléments d&apos;identification personnelle de l&apos;éditeur sont
