@@ -379,6 +379,23 @@ export default function AtelierApp() {
     setComments((prev) => [localComment, ...prev]);
   };
 
+  // Suppression d'un commentaire (admin ou createur de la fiche)
+  const handleDeleteComment = async (commentId: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase && !commentId.startsWith("local-")) {
+      const { data, error } = await supabase
+        .from("comments")
+        .delete()
+        .eq("id", commentId)
+        .select("id");
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) {
+        throw new Error("Suppression refusée (droits insuffisants).");
+      }
+    }
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+  };
+
   // Report handler
   const handleSubmitReport = async (
     projectId: string,
@@ -1246,6 +1263,13 @@ export default function AtelierApp() {
                 (selectedProject.creator_id &&
                   selectedProject.creator_id === user.id))
           )}
+          canModerateComments={Boolean(
+            user &&
+              (user.isAdmin ||
+                (selectedProject.creator_id &&
+                  selectedProject.creator_id === user.id))
+          )}
+          onDeleteComment={handleDeleteComment}
           onEdit={() => setEditingProjectId(selectedProject.id)}
           onDelete={handleDeleteProject}
         />

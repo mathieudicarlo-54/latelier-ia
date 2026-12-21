@@ -14,6 +14,8 @@ const BLOCKED_TERMS: string[] = [
   "triso(s)?", "trisomique(s)?", "debile(s)?", "cretin(e|s|es)?", "ta gueule", "ferme ta gueule", "tg",
   "branleur(s|se)?", "branler", "branlette", "couille(s)?", "bite(s)?", "chatte(s)?", "nichon(s)?",
   "abruti(e|s|es)?", "enfoire(e|s|es)?",
+  // Vulgarités / anatomie crue FR
+  "zizi(s)?", "zob(s)?", "zoub(s)?", "teub(s)?", "kekette(s)?", "penis", "vagin(s)?", "clito(s)?", "clitoris", "cul(s)?", "trouduc(s)?", "trou du cul", "fion(s)?", "anus", "sein(s)?", "teton(s)?", "sperme", "baise(s|r|e|es|ee|ees|z)?", "suce(s|r|z|use|uses)?", "suceur(s)?", "masturb[a-z]*", "orgasme(s)?", "chier", "chiotte(s)?", "caca(s)?", "pipi(s)?", "petasse(s)?", "pouffiasse(s)?", "poufiasse(s)?", "garce(s)?", "con(s|ne|nes)?", "bouffon(s|ne|nes)?", "ordure(s)?", "raclure(s)?", "fumier(s)?", "baltringue(s)?", "va te faire( foutre| enculer| voir)?", "allez vous faire( foutre| enculer| voir)?", "foutre",
   // Grossièretés EN
   "fuck(ing|er|ers|ed|s)?", "motherfucker(s)?", "shit(ty|s)?", "bitch(es)?", "asshole(s)?", "cunt(s)?",
   "dick(s|head)?", "pussy", "whore(s)?", "slut(s)?",

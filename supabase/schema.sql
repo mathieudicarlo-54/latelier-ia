@@ -430,7 +430,7 @@ begin
   txt := translate(txt, 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœ', 'aaaaaaceeeeiiiinooooouuuuyyo');
   txt := regexp_replace(txt, '[^a-z0-9]+', ' ', 'g');
   txt := regexp_replace(txt, '([a-z])\1{2,}', '\1', 'g');
-  if txt ~* '\y(connard(e|s|es)?|conn?asses?|encule(e|s|es)?|enculer|putains?|putes?|salopes?|salauds?|merdes?|bordel|fils de pute|fdp|niqu(e|er|ez|es)|ntm|batard(e|s|es)?|pds?|pedes?|tapettes?|gouines?|trisos?|trisomiques?|debiles?|cretin(e|s|es)?|ta gueule|tg|branleur(s|se)?|branler|branlette|couilles?|bites?|chattes?|nichons?|abruti(e|s|es)?|enfoire(e|s|es)?|fuck(ing|er|ers|ed|s)?|motherfuckers?|shit(ty|s)?|bitch(es)?|assholes?|cunts?|dick(s|head)?|pussy|whores?|sluts?|porno(s|graphique|graphie)?|porn|sexes?|sexuel(le|s|les)?|xxx|hentai|nudes?|onlyfans|fellations?|sodomie|sodomiser|viol(s|er|e|ee)?|violeurs?|pedophiles?|pedophilie|inceste|nazis?|hitler|bougnoules?|negros?|negres?|youpins?|sale (arabe|noir|juif|blanc)(e|s|es)?|va (te )?mourir|suicide toi|tue toi|je vais te tuer|terroristes?|attentats?)\y' then
+  if txt ~* '\y(connard(e|s|es)?|conn?asses?|encule(e|s|es)?|enculer|putains?|putes?|salopes?|salauds?|merdes?|bordel|fils de pute|fdp|niqu(e|er|ez|es)|ntm|batard(e|s|es)?|pds?|pedes?|tapettes?|gouines?|trisos?|trisomiques?|debiles?|cretin(e|s|es)?|ta gueule|tg|branleur(s|se)?|branler|branlette|couilles?|bites?|chattes?|nichons?|abruti(e|s|es)?|enfoire(e|s|es)?|fuck(ing|er|ers|ed|s)?|motherfuckers?|shit(ty|s)?|bitch(es)?|assholes?|cunts?|dick(s|head)?|pussy|whores?|sluts?|porno(s|graphique|graphie)?|porn|sexes?|sexuel(le|s|les)?|xxx|hentai|nudes?|onlyfans|fellations?|sodomie|sodomiser|viol(s|er|e|ee)?|violeurs?|pedophiles?|pedophilie|inceste|nazis?|hitler|bougnoules?|negros?|negres?|youpins?|zizi(s)?|zob(s)?|zoub(s)?|teub(s)?|kekette(s)?|penis|vagin(s)?|clito(s)?|clitoris|cul(s)?|trouduc(s)?|trou du cul|fion(s)?|anus|sein(s)?|teton(s)?|sperme|baise(s|r|e|es|ee|ees|z)?|suce(s|r|z|use|uses)?|suceur(s)?|masturb[a-z]*|orgasme(s)?|chier|chiotte(s)?|caca(s)?|pipi(s)?|petasse(s)?|pouffiasse(s)?|poufiasse(s)?|garce(s)?|con(s|ne|nes)?|bouffon(s|ne|nes)?|ordure(s)?|raclure(s)?|fumier(s)?|baltringue(s)?|va te faire( foutre| enculer| voir)?|allez vous faire( foutre| enculer| voir)?|foutre|sale (arabe|noir|juif|blanc)(e|s|es)?|va (te )?mourir|suicide toi|tue toi|je vais te tuer|terroristes?|attentats?)\y' then
     raise exception 'Commentaire bloqué : merci de respecter la charte tout public (aucune grossièreté, contenu sexuel, haineux ou violent).';
   end if;
   return new;
@@ -466,9 +466,16 @@ create policy "comments_insert_guest"
   );
 
 drop policy if exists "comments_delete_admin_only" on public.comments;
-create policy "comments_delete_admin_only"
+drop policy if exists "comments_delete_admin_or_owner" on public.comments;
+create policy "comments_delete_admin_or_owner"
   on public.comments for delete to authenticated
-  using (public.is_admin());
+  using (
+    public.is_admin()
+    or exists (
+      select 1 from public.projects p
+      where p.id = project_id and p.creator_id = auth.uid()
+    )
+  );
 
 -- Reports policies
 drop policy if exists "reports_insert_public" on public.reports;

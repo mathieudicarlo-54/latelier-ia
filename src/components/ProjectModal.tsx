@@ -27,9 +27,12 @@ import VideoPlayer from "./VideoPlayer";
 import TransparencyCard from "./TransparencyCard";
 import VotePanel from "./VotePanel";
 import ReportModal from "./ReportModal";
+import CommentDeleteButton from "./CommentDeleteButton";
 
 interface ProjectModalProps {
   canManage?: boolean;
+  canModerateComments?: boolean;
+  onDeleteComment?: (commentId: string) => Promise<void>;
   onEdit?: () => void;
   onDelete?: (projectId: string) => Promise<void>;
   project: Project;
@@ -72,6 +75,8 @@ export default function ProjectModal({
   onAddComment,
   onSubmitReport,
   canManage = false,
+  canModerateComments = false,
+  onDeleteComment,
   onEdit,
   onDelete,
 }: ProjectModalProps) {
@@ -410,8 +415,11 @@ export default function ProjectModal({
                           <User className="h-3.5 w-3.5 text-slate-400" />
                           {c.author_name || "Invité"}
                         </span>
-                        <span className="text-slate-400">
+                        <span className="inline-flex items-center gap-2 text-slate-400">
                           {formatDateFr(c.created_at)}
+                          {canModerateComments && onDeleteComment && (
+                            <CommentDeleteButton onDelete={() => onDeleteComment!(c.id)} />
+                          )}
                         </span>
                       </div>
                       <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">

@@ -39,6 +39,7 @@ import VotePanel from "./VotePanel";
 import ReportModal from "./ReportModal";
 import VideoPlayer from "./VideoPlayer";
 import EditProjectModal from "./EditProjectModal";
+import CommentDeleteButton from "./CommentDeleteButton";
 
 interface CreationDetailClientProps {
   initialProject: Project;
@@ -81,6 +82,17 @@ export default function CreationDetailClient({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const router = useRouter();
   const canManage = isAdmin || Boolean(currentUserId && project.creator_id && project.creator_id === currentUserId);
+  const canModerateComments = isAdmin || Boolean(currentUserId && project.creator_id && project.creator_id === currentUserId);
+
+  const handleDeleteComment = async (commentId: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase && !commentId.startsWith("local-")) {
+      const { data, error } = await supabase.from("comments").delete().eq("id", commentId).select("id");
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) throw new Error("Suppression refusée (droits insuffisants).");
+    }
+    setComments((prev) => prev.filter((x) => x.id !== commentId));
+  };
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const cat = CATEGORY_MAP[project.category];
@@ -524,8 +536,11 @@ export default function CreationDetailClient({
                           <User className="h-3.5 w-3.5 text-slate-400" />
                           {c.author_name || "Invité"}
                         </span>
-                        <span className="text-slate-400">
+                        <span className="inline-flex items-center gap-2 text-slate-400">
                           {formatDateFr(c.created_at)}
+                          {canModerateComments && true && (
+                            <CommentDeleteButton onDelete={() => handleDeleteComment(c.id)} />
+                          )}
                         </span>
                       </div>
                       <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
