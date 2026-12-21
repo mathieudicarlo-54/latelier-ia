@@ -73,7 +73,11 @@ export default function ProjectCard({
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-20 bg-gradient-to-t from-[#080716]/80 via-[#080716]/30 to-transparent" />
 
-        {rank !== undefined && (
+        {(rankVotes ?? totalVotes + (project.want_more_count || 0)) === 0 ? (
+          <span className="absolute right-3 top-3 z-20 rounded-full border border-violet-300/40 bg-indigo-950/95 px-2 py-0.5 text-[11px] font-semibold text-white">
+            Nouveau
+          </span>
+        ) : rank !== undefined && (
           <div
             className={`absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold shadow-sm backdrop-blur-sm ${
               RANK_STYLES[rank] || "border-white/20 bg-[#080716]/70 text-white"
@@ -89,7 +93,7 @@ export default function ProjectCard({
         )}
 
         {/* Top Badges */}
-        <div className={`absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 ${rank !== undefined ? "right-28" : "right-3"}`}>
+        <div className={`absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 ${rank !== undefined ? "right-28" : "right-24"}`}>
           <span
             style={{ backgroundColor: cat.color }}
             className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white shadow-sm"

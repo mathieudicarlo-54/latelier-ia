@@ -573,6 +573,7 @@ export default function AtelierApp() {
   }, [demoMode, topRankMap, approvedProjects]);
 
   const rankFor = (p: Project, indexInGallery?: number) => {
+    if (getTotalScore(p) === 0) return undefined;
     const topRank = rankMap[p.id];
     if (topRank && topRank <= 3 && getTotalScore(p) > 0) return topRank;
     if (
@@ -1104,7 +1105,7 @@ export default function AtelierApp() {
         <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
           <div className="flex items-start gap-3 rounded-2xl border border-violet-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-violet-400/30 dark:bg-[#0d1226]/95">
             <span className="mt-0.5 text-lg" aria-hidden>👋</span>
-            <p className="flex-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Ton compte a bien été supprimé.</p>
+            <p className="flex-1 text-sm font-semibold text-slate-700 dark:text-slate-200">{deletedBannerNote ?? 'Ton compte a bien été supprimé.'}</p>
             <button type="button" onClick={() => setShowDeletedBanner(false)} aria-label="Fermer" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
               <X className="h-4 w-4" />
             </button>
@@ -1380,28 +1381,22 @@ export default function AtelierApp() {
             <AuroraCanvas theme={theme} />
           </div>
 
-          <div className="relative mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 sm:py-24">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-violet-500/25 bg-white/85 px-4 py-1.5 text-xs font-semibold text-[#14112E] shadow-sm shadow-violet-500/10 md:backdrop-blur-md dark:border-indigo-400/25 dark:bg-[#13112B]/80 dark:text-indigo-100">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-300" />
-              <span className="truncate">
-                SONGEVIA · Transparence 100 % IA · 8 catégories
-              </span>
+          <div className="relative mx-auto max-w-7xl px-4 py-4 text-center sm:px-6 sm:py-12">
+            <div className="inline-flex items-center gap-2 rounded-full border border-violet-300/60 bg-white/80 px-3 py-1 text-xs font-semibold text-indigo-950 dark:border-violet-400/25 dark:bg-[#13102a]/80 dark:text-slate-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              Créations avec IA · 8 catégories
             </div>
-
-            <h1 className="mx-auto mt-6 max-w-4xl font-display text-3xl font-extrabold tracking-tight text-[#14112E] dark:text-white sm:text-5xl lg:text-6xl">
-              L&apos;idée est humaine.{" "}
-              <span className="bg-gradient-to-r from-violet-600 via-blue-600 to-sky-500 bg-clip-text text-transparent dark:from-violet-400 dark:via-blue-400 dark:to-sky-300">
-                L&apos;IA lui donne vie.
+            <h1 className="mx-auto mt-3 font-display text-[clamp(1.45rem,6.8vw,3.5rem)] font-extrabold leading-[1.07] tracking-tight text-slate-950 dark:text-white">
+              L’idée est humaine.
+              <span className="block bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 bg-clip-text text-transparent dark:from-violet-300 dark:via-indigo-300 dark:to-sky-300">
+                L’IA lui donne vie.
               </span>
             </h1>
-
-            <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-indigo-950/75 dark:text-indigo-100/80 sm:text-lg">
-              Vous l&apos;avez imaginé. L&apos;IA vous a aidé à le créer.{" "}
-              <span className="font-semibold text-[#14112E] dark:text-white">SONGEVIA</span>{" "}
-              vous permet de le partager.
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-5 text-slate-700 dark:text-slate-200 sm:text-base sm:leading-6">
+              Découvrez des jeux, des livres et des musiques créés avec l’IA.
+              Chaque fiche présente les outils utilisés et le rôle du créateur.
             </p>
-
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => selectTab("submit")}
@@ -1414,7 +1409,7 @@ export default function AtelierApp() {
                 href="#galerie"
                 className="inline-flex items-center gap-2 rounded-full border border-indigo-950/15 bg-white/85 px-6 py-3 text-sm font-semibold text-[#14112E] shadow-sm transition hover:border-violet-400/50 hover:bg-white md:backdrop-blur-md dark:border-indigo-400/25 dark:bg-[#13112B]/75 dark:text-indigo-50 dark:hover:border-violet-400/50 dark:hover:bg-[#1B173D]/90"
               >
-                {loadingData && totalApprovedCount === 0
+                {totalApprovedCount === 0
                   ? "Explorer la galerie"
                   : `Explorer la galerie (${totalApprovedCount})`}
               </a>
@@ -1465,8 +1460,22 @@ export default function AtelierApp() {
 
             {/* Filter & Search Bar */}
             <div className="mb-8 space-y-4">
-              {/* 8 Category Pills */}
-              <div className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+              <label className="flex items-center gap-3 text-sm font-semibold md:hidden">
+                Catégorie
+                <select
+                  className="min-w-0 flex-1 rounded-xl border border-violet-300 bg-white px-3 py-3 dark:border-violet-400/40 dark:bg-[#171432] dark:text-white"
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value as CategoryId | "all")}
+                >
+                  <option value="all">Toutes les catégories</option>
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}{categoryCounts[cat.id] ? ' (' + categoryCounts[cat.id] + ')' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="hidden flex-wrap items-center gap-2 md:flex">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("all")}
@@ -1477,7 +1486,7 @@ export default function AtelierApp() {
                   }`}
                 >
                   <span>Toutes</span>
-                  <span className="opacity-75">{approvedProjects.length}</span>
+                  {totalApprovedCount > 0 && <span className="opacity-75">{totalApprovedCount}</span>}
                 </button>
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.id;
@@ -1508,7 +1517,7 @@ export default function AtelierApp() {
                         />
                       )}
                       <span>{cat.label}</span>
-                      <span className="text-[11px] opacity-70">{count}</span>
+                      {count > 0 && <span className="text-[11px] opacity-70">{count}</span>}
                     </button>
                   );
                 })}
