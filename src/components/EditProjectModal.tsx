@@ -132,7 +132,7 @@ export default function EditProjectModal({ project, onClose, onSave, isAdmin = f
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"><strong>Charte tout public :</strong> aucune grossièreté, aucun contenu sexuel, violent, haineux ou illégal. Toute création et toute modification sont contrôlées avant mise en ligne.</div>
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"><strong>Charte tout public :</strong> aucune grossièreté, aucun contenu sexuel, violent, haineux, homophobe, raciste ou illégal. Toute création et toute modification sont contrôlées avant mise en ligne.</div>
             {!isAdmin && <p className="rounded-xl bg-violet-500/10 px-3.5 py-2.5 text-xs font-medium text-violet-700 dark:text-violet-300">Après modification, ta création repassera en attente de validation avant de réapparaître dans la galerie.</p>}
             {error && <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
           </div>

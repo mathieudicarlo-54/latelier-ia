@@ -452,7 +452,7 @@ export default function SubmitForm({
           </p>
         )}
 
-        <div className="rounded-xl border border-amber-300/60 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"><strong>Charte tout public :</strong> aucune grossièreté, aucun contenu sexuel, violent, haineux ou illégal. Toute création et toute modification sont contrôlées avant mise en ligne.</div>
+        <div className="rounded-xl border border-amber-300/60 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200"><strong>Charte tout public :</strong> aucune grossièreté, aucun contenu sexuel, violent, haineux, homophobe, raciste ou illégal. Toute création et toute modification sont contrôlées avant mise en ligne.</div>
 
         <button
           type="submit"

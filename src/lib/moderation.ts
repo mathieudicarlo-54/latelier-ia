@@ -1,7 +1,10 @@
 // Modération automatique des commentaires (charte tout public)
 
+export const COMMENT_CHARTER =
+  "Charte tout public. Les commentaires grossiers, sexuels, haineux, homophobes, racistes ou violents sont interdits. Un filtre bloque automatiquement les propos détectés.";
+
 export const CHARTER_BLOCK_MESSAGE =
-  "Commentaire bloqué : merci de respecter la charte tout public (aucune grossièreté, contenu sexuel, haineux ou violent).";
+  "Commentaire bloqué. Merci de respecter la charte tout public.";
 
 // Termes écrits sans accents, en minuscules. Chaque entrée est un motif regex
 // testé en mot entier (bornes de mot), ce qui évite les faux positifs
@@ -23,7 +26,9 @@ const BLOCKED_TERMS: string[] = [
   "porno(s|graphique|graphie)?", "porn", "sexe(s)?", "sexuel(le|s|les)?", "xxx", "hentai", "nude(s)?",
   "onlyfans", "fellation(s)?", "sodomie", "sodomiser", "viol(s|er|e|ee)?", "violeur(s)?",
   "pedophile(s)?", "pedophilie", "inceste",
-  // Haine / insultes racistes
+  // Expressions ciblées, sans bloquer les identités ni les discussions sur les discriminations.
+  "(sale|sales) (gay|gai|homo|lesbienne|arabe|noire?|juive?|juif|blanche?|blanc|asiatique|africain|africaine|maghrebin|maghrebine|chinois|chinoise|rom)s?",
+  "(je deteste|je hais|dehors|a mort|mort a|mort aux|tuez|faut tuer) (les )?(gays|homos|homosexuels|homosexuelles|lesbiennes|arabes|noirs|juifs|blancs|asiatiques|africains|maghrebins|chinois|roms)",
   "nazi(s)?", "hitler", "bougnoule(s)?", "negro(s)?", "negre(s)?", "youpin(s)?",
   "sale (arabe|noir|juif|blanc|bougnoule)(e|s|es)?",
   // Violence extrême / incitation au suicide

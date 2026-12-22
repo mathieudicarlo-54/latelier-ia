@@ -76,7 +76,7 @@ const FAQ_ITEMS = [
   {
     question: "Quelle est la charte de modération du site ?",
     answer:
-      "SONGEVIA est un espace strictement tout public : aucune grossièreté, aucun contenu sexuel, violent, haineux ou illégal n'est accepté. Les créations sont validées manuellement avant publication et les commentaires hors charte sont bloqués automatiquement.",
+      "SONGEVIA est un espace strictement tout public : aucune grossièreté, aucun contenu sexuel, violent, haineux, homophobe, raciste ou illégal n'est accepté. Les créations sont validées manuellement avant publication et les commentaires hors charte sont bloqués automatiquement.",
   },
   {
     question: "Puis-je modifier ou supprimer ma création après publication ?",

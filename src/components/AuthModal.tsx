@@ -1,9 +1,11 @@
 "use client";
 
+import { getSupabaseClient } from "@/lib/supabase";
 import { useState } from "react";
 import { Lock, Mail, ShieldCheck, Sparkles, User, X } from "lucide-react";
 
 interface AuthModalProps {
+  recoveryUserId: string | null;
   demoMode: boolean;
   onClose: () => void;
   onSupabaseSignIn: (email: string, password: string) => Promise<void>;
@@ -16,13 +18,17 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({
+  recoveryUserId,
   demoMode,
   onClose,
   onSupabaseSignIn,
   onSupabaseSignUp,
   onDemoLogin,
 }: AuthModalProps) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot" | "reset">(recoveryUserId ? "reset" : "signin");
+  const [repeat, setRepeat] = useState("");
+  const [done, setDone] = useState(false);
+  const title = { signin: "Connexion", signup: "Créer un compte", forgot: "Mot de passe oublié", reset: "Nouveau mot de passe" }[mode];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -43,7 +49,39 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      if (mode === "signin") {
+      if (mode === "forgot" || mode === "reset") {
+        const client = getSupabaseClient();
+        if (!client) throw new Error("Service indisponible.");
+        if (mode === "forgot") {
+          const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: window.location.origin + "/",
+          });
+          if (error) {
+            setError(error.status === 429 ? "Trop de demandes. Réessaie dans quelques minutes." : "Envoi impossible. Réessaie plus tard.");
+            return;
+          }
+          setInfo("Si un compte existe pour cette adresse, tu recevras un lien. Pense à vérifier les courriers indésirables.");
+        } else {
+          if (password !== repeat) {
+            setError("Les deux mots de passe doivent être identiques.");
+            return;
+          }
+          const { data, error: sessionError } = await client.auth.getUser();
+          if (!recoveryUserId || sessionError || data.user?.id !== recoveryUserId) {
+            setError("Ce lien a expiré ou le compte a changé. Demande un nouveau lien.");
+            return;
+          }
+          const { error } = await client.auth.updateUser({ password });
+          if (error) {
+            setError("Modification refusée. Choisis un mot de passe différent ou demande un nouveau lien.");
+            return;
+          }
+          setPassword("");
+          setRepeat("");
+          setInfo("Ton mot de passe a bien été modifié.");
+        }
+        setDone(true);
+      } else if (mode === "signin") {
         await onSupabaseSignIn(email.trim(), password);
         onClose();
       } else {
@@ -74,11 +112,11 @@ export default function AuthModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md"
       onClick={onClose}
       role="dialog"
-      aria-modal="true"
+      aria-modal="true" aria-label={title}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-scale-in relative w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-slate-900"
+        className="animate-scale-in relative max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-slate-900"
       >
         <button
           type="button"
@@ -95,11 +133,12 @@ export default function AuthModal({
             Compte créateur
           </span>
           <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white">
-            {mode === "signin" ? "Connexion" : "Créer un compte"}
+            {title}
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Pas besoin de compte pour explorer, évaluer ou commenter. Le compte
-            sert uniquement à proposer tes créations.
+            {mode === "forgot" ? "Indique ton adresse pour recevoir un lien de réinitialisation."
+              : mode === "reset" ? "Choisis un mot de passe unique pour ton compte SONGEVIA."
+              : "Tu peux explorer, évaluer et commenter sans compte. Connecte-toi pour proposer tes créations."}
           </p>
         </div>
 
@@ -140,6 +179,7 @@ export default function AuthModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          {!done && <>
           {mode === "signup" && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -148,7 +188,7 @@ export default function AuthModal({
               <div className="relative">
                 <User className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                 <input
-                  type="text"
+                  type="text" autoComplete="nickname" aria-label="Pseudo"
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
@@ -159,14 +199,14 @@ export default function AuthModal({
             </div>
           )}
 
-          <div>
+          {mode !== "reset" && <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Email
             </label>
             <div className="relative">
               <Mail className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
-                type="email"
+                type="email" autoComplete="email" aria-label="Adresse e-mail"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -174,58 +214,73 @@ export default function AuthModal({
                 className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
               />
             </div>
-          </div>
+          </div>}
 
-          <div>
+          {mode !== "forgot" && <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Mot de passe
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
-                type="password"
+                type="password" aria-label="Mot de passe"
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
                 required
-                minLength={6}
+                minLength={mode === "signin" ? 1 : 12}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="6 caractères minimum"
+                placeholder={mode === "signin" ? "Mot de passe" : "12 caractères minimum"}
                 className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-white"
               />
             </div>
-          </div>
-
+          </div>}
+          {mode === "reset" && <label className="block text-sm">
+            Confirme ton mot de passe
+            <input required type="password" autoComplete="new-password" value={repeat}
+              onChange={e => setRepeat(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-400 bg-transparent p-3" />
+          </label>}
+          {!demoMode && mode === "signin" && <button type="button" disabled={loading}
+            onClick={() => { setPassword(""); setMode("forgot"); setError(null); setInfo(null); }}
+            className="text-sm font-semibold text-violet-700 hover:underline dark:text-violet-300">
+            Mot de passe oublié ?
+          </button>}
+          </>}
           {error && (
-            <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+            <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">
               {error}
             </p>
           )}
           {info && (
-            <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-300">
+            <p role="status" className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-300">
               {info}
             </p>
           )}
 
           <button
-            type="submit"
+            type={done ? "button" : "submit"}
+            onClick={done ? onClose : undefined}
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 py-3 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
+            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-blue-700 py-3 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
           >
-            {loading
+            {done ? "Fermer" : loading
               ? "Patiente un instant..."
+              : mode === "forgot" ? "Envoyer le lien"
+              : mode === "reset" ? "Enregistrer le mot de passe"
               : mode === "signin"
               ? "Se connecter"
               : "Créer mon compte créateur"}
           </button>
         </form>
 
-        <div className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        {!loading && mode !== "reset" && <div className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
           {mode === "signin" ? (
             <>
               Pas encore de compte ?{" "}
               <button
                 type="button"
                 onClick={() => {
-                  setMode("signup");
+                  setPassword(""); setMode("signup");
                   setError(null);
                   setInfo(null);
                 }}
@@ -240,7 +295,7 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => {
-                  setMode("signin");
+                  setDone(false); setPassword(""); setMode("signin");
                   setError(null);
                   setInfo(null);
                 }}
@@ -250,7 +305,7 @@ export default function AuthModal({
               </button>
             </>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 "use client";
-import { checkContentCharter, friendlyCommentError } from "@/lib/moderation";
+import { COMMENT_CHARTER, checkContentCharter, friendlyCommentError } from "@/lib/moderation";
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -557,7 +557,7 @@ export default function CreationDetailClient({
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Charte tout public : les commentaires grossiers, sexuels, haineux ou violents sont bloqués automatiquement.
+                  {COMMENT_CHARTER}
                 </p>
                 {feedback && (
                   <p className={feedbackIsError ? "text-xs font-medium text-red-600 dark:text-red-400" : "text-xs font-medium text-emerald-600 dark:text-emerald-400"}>

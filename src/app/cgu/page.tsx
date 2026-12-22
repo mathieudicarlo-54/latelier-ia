@@ -131,7 +131,7 @@ export default function CguPage() {
             <ul className="mt-3 list-disc space-y-1.5 pl-5">
               <li>les grossièretés, insultes, harcèlement ou propos diffamatoires ;</li>
               <li>tout contenu sexuel, pornographique ou réservé aux adultes ;</li>
-              <li>tout contenu violent, choquant, haineux, discriminatoire ou illégal ;</li>
+              <li>tout contenu violent, choquant, haineux, homophobe, raciste, discriminatoire ou illégal ;</li>
               <li>les arnaques, liens malveillants, usurpations d&apos;identité ou contenus trompeurs.</li>
             </ul>
             <p className="mt-3">

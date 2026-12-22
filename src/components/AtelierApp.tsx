@@ -107,27 +107,13 @@ export default function AtelierApp() {
   const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestItem[]>([]);
   const [storageCleanupQueue, setStorageCleanupQueue] = useState<StorageCleanupItem[]>([]);
 
-  // Retour depuis le lien de confirmation e-mail
+  const [recoveryUserId, setRecoveryUserId] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState(false);
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get("confirmed") === "1";
-    const fromHash = /type=signup/.test(window.location.hash);
-    if (!fromQuery && !fromHash) return;
-    setShowConfirmedBanner(true);
-    // Laisse Supabase lire le #access_token avant de nettoyer l'URL
-    const cleanTimer = window.setTimeout(() => {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("confirmed");
-      if (/access_token|type=signup/.test(url.hash)) url.hash = "";
-      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    }, 1500);
-    const hideTimer = window.setTimeout(() => setShowConfirmedBanner(false), 8000);
-    return () => {
-      window.clearTimeout(cleanTimer);
-      window.clearTimeout(hideTimer);
-    };
-  }, []);
+    if (!showConfirmedBanner) return;
+    const timer = window.setTimeout(() => setShowConfirmedBanner(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [showConfirmedBanner]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(!demoMode);
   const [loadingMoreGallery, setLoadingMoreGallery] = useState(false);
@@ -425,21 +411,52 @@ export default function AtelierApp() {
       }
     };
 
-    supabase.auth.getUser().then(async ({ data }) => {
-      const mapped = await resolveUserWithProfile(data.user);
-      setUser(mapped);
-      await fetchAll(Boolean(mapped?.isAdmin));
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const signup = fragment.get("type") === "signup";
+    const recovery = fragment.get("type") === "recovery";
+    const failed = fragment.has("error") || url.searchParams.has("error");
+    let active = true;
+    let revision = 0;
+    // Supabase must finish processing the callback before its URL is cleaned.
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (failed || ((signup || recovery) && (error || !data.user))) {
+        setLinkError(true);
+      } else if (signup && data.user?.email_confirmed_at && fragment.has("access_token")) {
+        setShowConfirmedBanner(true);
+      }
+      if (signup || recovery || failed || url.searchParams.has("confirmed")) {
+        for (const key of ["confirmed", "error", "error_code", "error_description"]) {
+          url.searchParams.delete(key);
+        }
+        window.history.replaceState(window.history.state, "", url.pathname + url.search);
+      }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+    // Keep database calls outside the Supabase auth callback.
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session) {
+        setLinkError(false);
+        setRecoveryUserId(session.user.id);
+        setAuthModalOpen(true);
+      }
+      if (event === "SIGNED_OUT") {
+        setRecoveryUserId(null);
+        setAuthModalOpen(false);
+      }
+      const current = ++revision;
+      window.setTimeout(async () => {
+        if (!active || current !== revision) return;
         const mapped = await resolveUserWithProfile(session?.user ?? null);
+        if (!active || current !== revision) return;
         setUser(mapped);
         await fetchAll(Boolean(mapped?.isAdmin));
-      }
-    );
+      }, 0);
+    });
 
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -1006,7 +1023,7 @@ export default function AtelierApp() {
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin + "/?confirmed=1",
+        emailRedirectTo: window.location.origin + "/",
         data: { display_name: displayName },
       },
     });
@@ -1087,6 +1104,12 @@ export default function AtelierApp() {
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-[#F8F7FC] text-[#14112E] transition-colors duration-300 dark:bg-[#080716] dark:text-slate-100">
+      {linkError && (
+        <div role="alert" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-md rounded-xl bg-amber-100 p-4 text-sm text-slate-950 shadow-lg">
+          Lien invalide ou expiré. Demande un nouveau lien depuis ton compte.
+          <button type="button" className="ml-3 font-semibold underline" onClick={() => setLinkError(false)}>Fermer</button>
+        </div>
+      )}
       {showConfirmedBanner && (
         <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
           <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/40 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-xl dark:border-emerald-400/30 dark:bg-[#0d1226]/95">
@@ -1818,7 +1841,9 @@ export default function AtelierApp() {
       {authModalOpen && (
         <AuthModal
           demoMode={demoMode}
-          onClose={() => setAuthModalOpen(false)}
+          key={recoveryUserId ?? "login"}
+          recoveryUserId={recoveryUserId}
+          onClose={() => { setAuthModalOpen(false); setRecoveryUserId(null); }}
           onSupabaseSignIn={handleSupabaseSignIn}
           onSupabaseSignUp={handleSupabaseSignUp}
           onDemoLogin={handleDemoLogin}
