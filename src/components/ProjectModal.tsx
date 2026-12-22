@@ -1,4 +1,5 @@
 "use client";
+import { useModalView } from "./AudienceTracker";
 import { COMMENT_CHARTER, checkContentCharter, friendlyCommentError } from "@/lib/moderation";
 
 import { useEffect, useState } from "react";
@@ -87,6 +88,7 @@ export default function ProjectModal({
   onEdit,
   onDelete,
 }: ProjectModalProps) {
+  useModalView(project.slug);
   const cat = CATEGORY_MAP[project.category];
   const [authorName, setAuthorName] = useState(defaultAuthorName);
   const [content, setContent] = useState("");

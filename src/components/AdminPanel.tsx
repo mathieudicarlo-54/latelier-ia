@@ -1,4 +1,5 @@
 "use client";
+import AudiencePanel from "./AudiencePanel";
 
 import { useState } from "react";
 import { Ban, Check, Clock, Flag, MessageSquare, Pencil, Search, ShieldCheck, Sparkles, Trash2, UserCheck, X } from "lucide-react";
@@ -157,6 +158,7 @@ export default function AdminPanel({
 
   return (
     <div className="mx-auto max-w-4xl">
+      <AudiencePanel projects={projects} />
       <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/85 p-6 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/75 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-600 dark:text-violet-300">

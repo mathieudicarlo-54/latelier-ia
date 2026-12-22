@@ -1,3 +1,4 @@
+import AudienceTracker from "@/components/AudienceTracker";
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
@@ -75,6 +76,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen antialiased">
         {children}
+        <AudienceTracker />
         <Analytics />
       </body>
     </html>

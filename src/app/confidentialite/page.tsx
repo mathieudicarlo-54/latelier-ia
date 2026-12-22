@@ -220,7 +220,7 @@ export default function ConfidentialitePage() {
               <li>
                 <strong>Mesure d&apos;audience respectueuse :</strong> Vercel
                 Analytics, fonctionnant de manière agrégée sans cookies
-                publicitaires.
+                publicitaires. SONGEVIA compte aussi les arrivées par source et les ouvertures de fiches publiques dans Supabase, sans cookie ni lien avec ton compte. Le serveur utilise temporairement ton adresse IP pour estimer les visiteurs du jour dans un compteur partagé, sans enregistrer cette adresse dans les statistiques. Le compteur est effacé à la première mesure du jour suivant et les totaux sont purgés au-delà de 30 jours lors des nouvelles mesures. Le signal Do Not Track désactive ce compteur interne.
               </li>
             </ul>
           </section>
