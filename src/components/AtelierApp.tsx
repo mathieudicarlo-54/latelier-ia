@@ -48,6 +48,7 @@ import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
 import EditProjectModal from "./EditProjectModal";
 import AuthModal from "./AuthModal";
+import { Photo, usePhoto } from "./ProfilePhoto";
 import AccountModal from "./AccountModal";
 import SubmitForm, { type NewProjectPayload } from "./SubmitForm";
 import AdminPanel from "./AdminPanel";
@@ -101,6 +102,7 @@ export default function AtelierApp() {
   const [user, setUser] = useState<AppUser | null>(null);
   const [adminProfiles, setAdminProfiles] = useState<AdminProfile[]>([]);
   const [showConfirmedBanner, setShowConfirmedBanner] = useState(false);
+  const photo = usePhoto(user?.id);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [showDeletedBanner, setShowDeletedBanner] = useState(false);
   const [deletedBannerNote, setDeletedBannerNote] = useState<string | null>(null);
@@ -1229,9 +1231,10 @@ export default function AtelierApp() {
                     type="button"
                     onClick={() => setAccountModalOpen(true)}
                     title="Mon compte"
-                    className="max-w-[140px] truncate rounded-full px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                    className="flex max-w-[140px] items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
                   >
-                    {user.name}
+                    {photo.jpeg && <span className="inline-block h-7 w-7 shrink-0"><Photo jpeg={photo.jpeg} name={user.name} /></span>}
+                    <span className="truncate">{user.name}</span>
                   </button>
                   <button
                     type="button"
@@ -1333,9 +1336,10 @@ export default function AtelierApp() {
                         setMobileMenuOpen(false);
                         setAccountModalOpen(true);
                       }}
-                      className="truncate rounded-xl px-2 py-2 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+                      className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
                     >
-                      Mon compte : {user.name}
+                      {photo.jpeg && <span className="inline-block h-7 w-7 shrink-0"><Photo jpeg={photo.jpeg} name={user.name} /></span>}
+                      <span className="truncate">Mon compte : {user.name}</span>
                     </button>
                     <button
                       type="button"
@@ -1852,6 +1856,7 @@ export default function AtelierApp() {
 
       {accountModalOpen && user && (
         <AccountModal
+          key={user.id} userId={user.id} {...photo}
           name={user.name}
           demoMode={demoMode}
           onClose={() => setAccountModalOpen(false)}

@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { AlertTriangle, LogOut, Trash2, UserRound, X } from "lucide-react";
 
-type Props = {
-  name: string;
+import { PhotoEditor, type PhotoProps } from "./ProfilePhoto";
+
+type Props = PhotoProps & {
   demoMode: boolean;
   onClose: () => void;
   onSignOut: () => void;
   onDeleteAccount: () => Promise<string | null>;
 };
 
-export default function AccountModal({ name, demoMode, onClose, onSignOut, onDeleteAccount }: Props) {
+export default function AccountModal({ userId, jpeg, saved, name, demoMode, onClose, onSignOut, onDeleteAccount }: Props) {
   const [step, setStep] = useState<"menu" | "confirm">("menu");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export default function AccountModal({ name, demoMode, onClose, onSignOut, onDel
         aria-modal="true"
         aria-label="Mon compte"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#0d1226] sm:rounded-3xl sm:p-6"
+        className="max-h-[92dvh] overflow-y-auto w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#0d1226] sm:rounded-3xl sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -52,9 +53,11 @@ export default function AccountModal({ name, demoMode, onClose, onSignOut, onDel
 
         {step === "menu" ? (
           <div className="space-y-4">
+            {!demoMode && <PhotoEditor {...{userId,name,jpeg,saved,busy,setBusy}} />}
+
             <button
               type="button"
-              onClick={onSignOut}
+              disabled={busy} onClick={onSignOut}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
             >
               <LogOut className="h-4 w-4" />
@@ -68,7 +71,7 @@ export default function AccountModal({ name, demoMode, onClose, onSignOut, onDel
               <button
                 type="button"
                 onClick={() => setStep("confirm")}
-                disabled={demoMode}
+                disabled={demoMode || busy}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/10 disabled:opacity-50 dark:text-rose-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -79,6 +82,7 @@ export default function AccountModal({ name, demoMode, onClose, onSignOut, onDel
           </div>
         ) : (
           <div className="space-y-4">
+
             <div className="flex gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-500" />
               <div className="text-sm">

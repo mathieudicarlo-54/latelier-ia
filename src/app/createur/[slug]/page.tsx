@@ -1,3 +1,4 @@
+import { CreatorPhoto } from "@/components/ProfilePhoto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -106,8 +107,8 @@ export default async function CreatorPage({ params }: PageProps) {
         <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm dark:border-indigo-400/15 dark:bg-[#13112B]/85 sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-500 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
-                {profile.name.slice(0, 1).toUpperCase()}
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-500 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
+                <CreatorPhoto name={profile.name} id={projects.every(p => p.creator_id === projects[0]?.creator_id) ? projects[0]?.creator_id : null} />
               </div>
               <div className="min-w-0">
                 <h1 className="break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
