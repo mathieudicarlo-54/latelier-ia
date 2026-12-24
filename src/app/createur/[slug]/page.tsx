@@ -1,9 +1,10 @@
+import FounderBadge from "@/components/FounderBadge";
 import { CreatorPhoto } from "@/components/ProfilePhoto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Heart, Layers, Sparkles } from "lucide-react";
-import { getCreatorBySlug } from "@/lib/data";
+import { getCreatorBySlug, isFounder } from "@/lib/data";
 import { CATEGORY_MAP } from "@/lib/types";
 import ProjectCover from "@/components/ProjectCover";
 import { SITE_URL, serializeJsonLd } from "@/lib/site";
@@ -47,6 +48,8 @@ export default async function CreatorPage({ params }: PageProps) {
   }
 
   const { profile, projects } = data;
+  const creatorId = projects.every(p => p.creator_id === projects[0]?.creator_id) ? projects[0]?.creator_id : null;
+  const founder = await isFounder(creatorId);
   const totalWantMore = projects.reduce(
     (sum, p) => sum + (p.want_more_count || 0),
     0
@@ -108,12 +111,13 @@ export default async function CreatorPage({ params }: PageProps) {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-500 font-display text-2xl font-bold text-white shadow-lg sm:h-16 sm:w-16">
-                <CreatorPhoto name={profile.name} id={projects.every(p => p.creator_id === projects[0]?.creator_id) ? projects[0]?.creator_id : null} />
+                <CreatorPhoto name={profile.name} id={creatorId} />
               </div>
               <div className="min-w-0">
                 <h1 className="break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
                   {profile.name}
                 </h1>
+                {founder && <FounderBadge />}
                 <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                   {profile.bio}
                 </p>

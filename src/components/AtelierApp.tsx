@@ -121,6 +121,14 @@ export default function AtelierApp() {
   const [loadingMoreGallery, setLoadingMoreGallery] = useState(false);
   const [galleryProjects, setGalleryProjects] = useState<Project[]>([]);
   const [galleryTotal, setGalleryTotal] = useState<number>(0);
+  const [founders, setFounders] = useState<string[]>([]);
+  const [debutIds, setDebutIds] = useState<string[]>([]);
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("songevia:outline") && !location.hash.includes("recovery")) setActiveTab("submit");
+    } catch {}
+  }, []);
   const [weeklyProjects, setWeeklyProjects] = useState<Project[]>([]);
   const [adminProjects, setAdminProjects] = useState<Project[]>([]);
   const [serverCategoryCounts, setServerCategoryCounts] = useState<Record<string, number>>({});
@@ -195,7 +203,8 @@ export default function AtelierApp() {
   const fetchGalleryMetadata = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
-    const [weeklyRes, ...catCountResults] = await Promise.all([
+    const [highlights, weeklyRes, ...catCountResults] = await Promise.all([
+      supabase.rpc("creator_highlights"),
       supabase
         .from("projects")
         .select("*")
@@ -211,7 +220,17 @@ export default function AtelierApp() {
           .eq("category", c.id)
       ),
     ]);
-    const weekly = (weeklyRes.data as Project[]) || [];
+    const ids: string[] = highlights.data?.debut_ids ?? [];
+    setFounders(highlights.data?.founders ?? []);
+    setRemaining(highlights.data?.remaining ?? 0);
+    setDebutIds(ids);
+    const picks = (weeklyRes.data as Project[]) || [];
+    const missing = ids.filter(id => !picks.some(p => p.id === id));
+    const extra = missing.length ? await supabase.from("projects").select("*")
+      .eq("status","approved").in("id", missing) : null;
+    const pool = [...picks, ...(extra?.data || [])] as Project[];
+    const first = ids.map(id => pool.find(p => p.id === id)).filter((p): p is Project => !!p);
+    const weekly = [...first,...picks.filter(p => !ids.includes(p.id))].slice(0,6);
     setWeeklyProjects(weekly);
     if (weekly.length > 0) {
       void fetchCommentCountsForIds(weekly.map((p) => p.id));
@@ -831,7 +850,8 @@ export default function AtelierApp() {
 
   // Creator submission handler
   const handleSubmitProject = async (payload: NewProjectPayload) => {
-    if (user?.isBanned) throw new Error(BANNED_MESSAGE);
+    if (!user) throw new Error("Connecte-toi pour envoyer ta création.");
+    if (user.isBanned) throw new Error(BANNED_MESSAGE);
     const supabase = getSupabaseClient();
     let coverUrl: string | null = payload.cover_url || null;
     let audioUrl: string | null = null;
@@ -1099,6 +1119,7 @@ export default function AtelierApp() {
 
   const selectTab = (tab: ActiveTab) => {
     setActiveTab(tab);
+    if (tab === "submit") window.scrollTo(0,0);
     setMobileMenuOpen(false);
   };
 
@@ -1421,7 +1442,9 @@ export default function AtelierApp() {
             </h1>
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-5 text-slate-700 dark:text-slate-200 sm:text-base sm:leading-6">
               Découvrez des jeux, des livres et des musiques créés avec l’IA.
-              Chaque fiche présente les outils utilisés et le rôle du créateur.
+              {remaining > 0
+                ? "Les 100 premiers créateurs publiés reçoivent le badge « Créateur fondateur »."
+                : "Chaque fiche présente les outils utilisés et le rôle du créateur."}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
               <button
@@ -1460,10 +1483,10 @@ export default function AtelierApp() {
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                        Sélection de la semaine
+                        {debutIds.length ? "Premières créations et sélection" : "Sélection de la semaine"}
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Les créations mises en avant pour inspirer la communauté
+                        {debutIds.length ? "Chaque première création validée est mise en avant gratuitement parmi les trois plus récentes." : "Les créations mises en avant pour inspirer la communauté"}
                       </p>
                     </div>
                   </div>
@@ -1472,7 +1495,9 @@ export default function AtelierApp() {
                     {weeklySelection.map((project) => (
                       <ProjectCard
                         key={`featured-${project.id}`}
+                        debut={debutIds.includes(project.id)}
                         project={project}
+                      founder={!!project.creator_id && founders.includes(project.creator_id)}
                         commentCount={commentCountFor(project.id)}
                         votedKeys={votedKeys}
                         onCastVote={handleCastVote}
@@ -1651,6 +1676,7 @@ export default function AtelierApp() {
                     <ProjectCard
                       key={project.id}
                       project={project}
+                      founder={!!project.creator_id && founders.includes(project.creator_id)}
                       commentCount={commentCountFor(project.id)}
                       votedKeys={votedKeys}
                       onCastVote={handleCastVote}

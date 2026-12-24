@@ -13,7 +13,11 @@ import { formatProjectPrice } from "@/lib/format";
 import ProjectCover from "./ProjectCover";
 import AudioPlayer from "./AudioPlayer";
 
+import FounderBadge from "./FounderBadge";
+
 interface ProjectCardProps {
+  founder?: boolean;
+  debut?: boolean;
   project: Project;
   commentCount: number;
   votedKeys: string[];
@@ -30,7 +34,7 @@ const RANK_STYLES: Record<number, string> = {
 };
 
 export default function ProjectCard({
-  project,
+  project, founder, debut,
   commentCount,
   votedKeys,
   onCastVote,
@@ -133,6 +137,10 @@ export default function ProjectCard({
 
       {/* Card Content */}
       <div className="flex flex-1 flex-col p-4">
+        {(founder || debut) && <div className="mb-1 flex flex-wrap items-center gap-x-2">
+          {founder && <FounderBadge />}
+          {debut && <span className="text-xs font-semibold text-violet-700 dark:text-violet-300">Première création</span>}
+        </div>}
         <h3 className="font-display text-lg font-bold leading-snug text-[#14112E] transition-colors group-hover:text-violet-600 dark:text-white dark:group-hover:text-sky-300">
           {project.title}
         </h3>

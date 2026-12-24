@@ -115,3 +115,10 @@ export async function getCreatorBySlug(
     projects: creatorProjects,
   };
 }
+
+export async function isFounder(id: string | null | undefined) {
+  const db = getServerSupabase();
+  if (!id || !db) return false;
+  const {data} = await db.rpc("creator_highlights");
+  return data?.founders?.includes(id) === true;
+}
