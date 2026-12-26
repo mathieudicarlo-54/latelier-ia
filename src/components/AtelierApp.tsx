@@ -123,6 +123,7 @@ export default function AtelierApp() {
   const [galleryTotal, setGalleryTotal] = useState<number>(0);
   const [founders, setFounders] = useState<string[]>([]);
   const [debutIds, setDebutIds] = useState<string[]>([]);
+  const [launchLeft, setLaunchLeft] = useState<number | null>(null);
   const [remaining, setRemaining] = useState(0);
   useEffect(() => {
     try {
@@ -147,7 +148,7 @@ export default function AtelierApp() {
   };
 
   const removeProjectFromLists = (projectId: string) => {
-    removeProjectFromLists(projectId);
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
     if (!demoMode) {
       void fetchGalleryMetadata();
       void fetchTopRankedIds();
@@ -200,6 +201,19 @@ export default function AtelierApp() {
     setTopRankMap(next);
   };
 
+  useEffect(() => {
+    if (demoMode || activeTab !== "explore") return;
+    const refresh = () => {
+      if (!document.hidden) void fetchGalleryMetadata();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    const timer = window.setInterval(refresh, 120000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.clearInterval(timer);
+    };
+  }, [demoMode, activeTab]);
+
   const fetchGalleryMetadata = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -220,7 +234,9 @@ export default function AtelierApp() {
           .eq("category", c.id)
       ),
     ]);
-    const ids: string[] = highlights.data?.debut_ids ?? [];
+    const launch: string[] = highlights.data?.launch_ids ?? [];
+    const ids = Array.from(new Set<string>([...launch, ...(highlights.data?.debut_ids ?? [])]));
+    setLaunchLeft(highlights.data?.launch_left ?? null);
     setFounders(highlights.data?.founders ?? []);
     setRemaining(highlights.data?.remaining ?? 0);
     setDebutIds(ids);
@@ -230,7 +246,7 @@ export default function AtelierApp() {
       .eq("status","approved").in("id", missing) : null;
     const pool = [...picks, ...(extra?.data || [])] as Project[];
     const first = ids.map(id => pool.find(p => p.id === id)).filter((p): p is Project => !!p);
-    const weekly = [...first,...picks.filter(p => !ids.includes(p.id))].slice(0,6);
+    const weekly = [...first,...picks.filter(p => !ids.includes(p.id))].slice(0, Math.max(6, first.length));
     setWeeklyProjects(weekly);
     if (weekly.length > 0) {
       void fetchCommentCountsForIds(weekly.map((p) => p.id));
@@ -1441,11 +1457,27 @@ export default function AtelierApp() {
               </span>
             </h1>
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-5 text-slate-700 dark:text-slate-200 sm:text-base sm:leading-6">
-              Découvrez des jeux, des livres et des musiques créés avec l’IA.
-              {remaining > 0
+              Découvrez des jeux, des livres et des musiques créés avec l’IA.{" "}
+              {launchLeft ? null : remaining > 0
                 ? "Les 100 premiers créateurs publiés reçoivent le badge « Créateur fondateur »."
                 : "Chaque fiche présente les outils utilisés et le rôle du créateur."}
             </p>
+            {launchLeft !== null && launchLeft > 0 && (
+              <aside aria-label="Offre de lancement" className="mx-auto mt-4 max-w-2xl rounded-2xl border border-amber-300/50 bg-gradient-to-br from-indigo-950 to-violet-950 px-4 py-4 text-white shadow-lg">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                  <h2 className="font-display text-lg font-bold sm:text-xl">30 jours à la une gratuitement</h2>
+                  <span role="status" className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-indigo-950">
+                    {launchLeft} {launchLeft === 1 ? "place restante" : "places restantes"} sur 10
+                  </span>
+                </div>
+                <div className="mx-auto my-3 flex max-w-xs gap-1" aria-hidden="true">
+                  {Array.from({ length: 10 }, (_, i) => <span key={i} className={i < launchLeft ? "h-1 flex-1 rounded bg-amber-300" : "h-1 flex-1 rounded bg-white/20"} />)}
+                </div>
+                <p className="mx-auto max-w-lg text-sm leading-5 text-indigo-50">
+                  Les 10 prochains créateurs recevront le badge « Créateur fondateur » et leur première création sera mise en avant ici pendant 30 jours dès sa validation.
+                </p>
+              </aside>
+            )}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
               <button
                 type="button"
@@ -1453,7 +1485,7 @@ export default function AtelierApp() {
                 className="inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/35 transition duration-200 hover:scale-[1.02] hover:shadow-violet-500/45 hover:brightness-110 active:scale-[0.98]"
               >
                 <PlusCircle className="h-4 w-4 text-amber-300" />
-                Proposer ma création
+                {launchLeft ? "Je partage ma création" : "Proposer ma création"}
               </button>
               <a
                 href="#galerie"
@@ -1486,7 +1518,7 @@ export default function AtelierApp() {
                         {debutIds.length ? "Premières créations et sélection" : "Sélection de la semaine"}
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {debutIds.length ? "Chaque première création validée est mise en avant gratuitement parmi les trois plus récentes." : "Les créations mises en avant pour inspirer la communauté"}
+                        {debutIds.length ? "Les premières créations de la communauté et les coups de cœur de Songevia." : "Les créations mises en avant pour inspirer la communauté"}
                       </p>
                     </div>
                   </div>
